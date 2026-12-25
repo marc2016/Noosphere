@@ -1,7 +1,15 @@
 import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 
-export class GitError extends Error {}
+export class GitError extends Error {
+  /** What Git wrote to stderr. */
+  readonly stderr: string;
+
+  constructor(message: string, stderr = '') {
+    super(message);
+    this.stderr = stderr;
+  }
+}
 
 /** Settings of the user that would change the output we parse. */
 const CONFIG = ['core.quotePath=false', 'color.ui=false', 'log.showSignature=false', 'log.showRoot=true', 'diff.interHunkContext=0'];
@@ -53,7 +61,7 @@ export class Git {
       child.on('close', (code) => {
         if (signal?.aborted) reject(signal.reason);
         else if (code === 0 || (code !== null && okCodes.includes(code))) resolve(code);
-        else reject(new GitError(stderr.trim() || `git ${args[0]} failed (${code})`));
+        else reject(new GitError(stderr.trim() || `git ${args[0]} failed (${code})`, stderr));
       });
     });
   }

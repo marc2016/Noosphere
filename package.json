@@ -2,7 +2,7 @@
   "name": "noosphere",
   "displayName": "Noosphere",
   "description": "%description%",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "publisher": "marc2016",
   "icon": "media/icon.png",
   "private": true,
@@ -24,7 +24,23 @@
       { "command": "noosphere.searchHistory", "category": "Noosphere", "title": "%command.search%", "icon": "$(search)" },
       { "command": "noosphere.searchSelection", "category": "Noosphere", "title": "%command.searchSelection%" },
       { "command": "noosphere.compareBranches", "category": "Noosphere", "title": "%command.compare%", "icon": "$(git-compare)" },
-      { "command": "noosphere.changedFiles", "category": "Noosphere", "title": "%command.files%", "icon": "$(files)" }
+      { "command": "noosphere.changedFiles", "category": "Noosphere", "title": "%command.files%", "icon": "$(files)" },
+      { "command": "noosphere.graph.switch", "category": "Noosphere", "title": "%menu.switch%" },
+      { "command": "noosphere.graph.checkoutTag", "category": "Noosphere", "title": "%menu.checkoutTag%" },
+      { "command": "noosphere.graph.createBranch", "category": "Noosphere", "title": "%menu.createBranch%" },
+      { "command": "noosphere.graph.createTag", "category": "Noosphere", "title": "%menu.createTag%" },
+      { "command": "noosphere.graph.checkoutCommit", "category": "Noosphere", "title": "%menu.checkoutCommit%" },
+      { "command": "noosphere.graph.merge", "category": "Noosphere", "title": "%menu.merge%" },
+      { "command": "noosphere.graph.cherryPick", "category": "Noosphere", "title": "%menu.cherryPick%" },
+      { "command": "noosphere.graph.revert", "category": "Noosphere", "title": "%menu.revert%" },
+      { "command": "noosphere.graph.renameBranch", "category": "Noosphere", "title": "%menu.renameBranch%" },
+      { "command": "noosphere.graph.pushBranch", "category": "Noosphere", "title": "%menu.pushBranch%" },
+      { "command": "noosphere.graph.deleteBranch", "category": "Noosphere", "title": "%menu.deleteBranch%" },
+      { "command": "noosphere.graph.pushTag", "category": "Noosphere", "title": "%menu.pushTag%" },
+      { "command": "noosphere.graph.deleteTag", "category": "Noosphere", "title": "%menu.deleteTag%" },
+      { "command": "noosphere.graph.copyName", "category": "Noosphere", "title": "%menu.copyName%" },
+      { "command": "noosphere.graph.copyHash", "category": "Noosphere", "title": "%menu.copyHash%" },
+      { "command": "noosphere.graph.copyMessage", "category": "Noosphere", "title": "%menu.copyMessage%" }
     ],
     "menus": {
       "scm/title": [
@@ -34,7 +50,41 @@
         { "command": "noosphere.searchSelection", "when": "editorHasSelection", "group": "navigation@99" }
       ],
       "commandPalette": [
-        { "command": "noosphere.searchSelection", "when": "editorHasSelection" }
+        { "command": "noosphere.searchSelection", "when": "editorHasSelection" },
+        { "command": "noosphere.graph.switch", "when": "false" },
+        { "command": "noosphere.graph.checkoutTag", "when": "false" },
+        { "command": "noosphere.graph.createBranch", "when": "false" },
+        { "command": "noosphere.graph.createTag", "when": "false" },
+        { "command": "noosphere.graph.checkoutCommit", "when": "false" },
+        { "command": "noosphere.graph.merge", "when": "false" },
+        { "command": "noosphere.graph.cherryPick", "when": "false" },
+        { "command": "noosphere.graph.revert", "when": "false" },
+        { "command": "noosphere.graph.renameBranch", "when": "false" },
+        { "command": "noosphere.graph.pushBranch", "when": "false" },
+        { "command": "noosphere.graph.deleteBranch", "when": "false" },
+        { "command": "noosphere.graph.pushTag", "when": "false" },
+        { "command": "noosphere.graph.deleteTag", "when": "false" },
+        { "command": "noosphere.graph.copyName", "when": "false" },
+        { "command": "noosphere.graph.copyHash", "when": "false" },
+        { "command": "noosphere.graph.copyMessage", "when": "false" }
+      ],
+      "webview/context": [
+        { "command": "noosphere.graph.switch", "when": "webviewId == 'noosphere' && noosphereTarget =~ /^(branch|remote)$/ && !current", "group": "1_switch@1" },
+        { "command": "noosphere.graph.checkoutTag", "when": "webviewId == 'noosphere' && noosphereTarget == 'tag'", "group": "1_switch@1" },
+        { "command": "noosphere.graph.createBranch", "when": "webviewId == 'noosphere' && noosphereTarget == 'commit'", "group": "1_switch@1" },
+        { "command": "noosphere.graph.createTag", "when": "webviewId == 'noosphere' && noosphereTarget == 'commit'", "group": "1_switch@2" },
+        { "command": "noosphere.graph.checkoutCommit", "when": "webviewId == 'noosphere' && noosphereTarget == 'commit'", "group": "1_switch@3" },
+        { "command": "noosphere.graph.merge", "when": "webviewId == 'noosphere' && noosphereTarget =~ /^(branch|remote)$/ && !current && onBranch", "group": "2_change@1" },
+        { "command": "noosphere.graph.cherryPick", "when": "webviewId == 'noosphere' && noosphereTarget == 'commit' && !merge && onBranch", "group": "2_change@2" },
+        { "command": "noosphere.graph.revert", "when": "webviewId == 'noosphere' && noosphereTarget == 'commit' && !merge && onBranch", "group": "2_change@3" },
+        { "command": "noosphere.graph.renameBranch", "when": "webviewId == 'noosphere' && noosphereTarget == 'branch'", "group": "3_manage@1" },
+        { "command": "noosphere.graph.pushBranch", "when": "webviewId == 'noosphere' && noosphereTarget == 'branch'", "group": "3_manage@2" },
+        { "command": "noosphere.graph.deleteBranch", "when": "webviewId == 'noosphere' && noosphereTarget == 'branch' && !current", "group": "3_manage@3" },
+        { "command": "noosphere.graph.pushTag", "when": "webviewId == 'noosphere' && noosphereTarget == 'tag'", "group": "3_manage@1" },
+        { "command": "noosphere.graph.deleteTag", "when": "webviewId == 'noosphere' && noosphereTarget == 'tag'", "group": "3_manage@2" },
+        { "command": "noosphere.graph.copyName", "when": "webviewId == 'noosphere' && noosphereTarget != 'commit' && ref", "group": "9_copy@1" },
+        { "command": "noosphere.graph.copyHash", "when": "webviewId == 'noosphere' && noosphereTarget == 'commit'", "group": "9_copy@1" },
+        { "command": "noosphere.graph.copyMessage", "when": "webviewId == 'noosphere' && noosphereTarget == 'commit'", "group": "9_copy@2" }
       ]
     },
     "views": {

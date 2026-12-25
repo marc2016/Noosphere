@@ -17,6 +17,7 @@ interface GitApi {
 interface ApiRepository {
   readonly rootUri: vscode.Uri;
   readonly state: { readonly onDidChange: vscode.Event<void> };
+  push(remoteName: string, branchName: string, setUpstream: boolean): Promise<void>;
 }
 
 /** The repositories that VS Code's own Git extension has found. */
@@ -69,6 +70,19 @@ export class Repositories implements vscode.Disposable {
   git(root: string): Git {
     if (!this.api.repositories.some((repo) => repo.rootUri.fsPath === root)) throw new Error(vscode.l10n.t('Unknown repository: {0}', root));
     return new Git(root, this.api.git.path);
+  }
+
+  /** Pushes a ref to the same name. VS Code's Git extension does it, because it can ask for credentials. */
+  async push(root: string, remote: string, id: string, setUpstream: boolean): Promise<void> {
+    const repo = this.api.repositories.find((repo) => repo.rootUri.fsPath === root);
+    if (!repo) throw new Error(vscode.l10n.t('Unknown repository: {0}', root));
+    try {
+      await repo.push(remote, `${id}:${id}`, setUpstream);
+    } catch (error) {
+      // The message only says that Git failed, the reason is in its output.
+      const { stderr } = error as { stderr?: string };
+      throw stderr?.trim() ? new Error(stderr.trim()) : error;
+    }
   }
 
   private watch(repo: ApiRepository): void {

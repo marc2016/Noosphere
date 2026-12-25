@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
 import { CommitContentProvider, SCHEME } from './content.ts';
+import { MENU_ACTIONS } from './menu.ts';
 import { Panel, type ShowRequest } from './panel.ts';
 import { Repositories } from './repositories.ts';
+import type { MenuContext } from './types.ts';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const repositories = await Repositories.create();
@@ -38,6 +40,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const search = editor.document.getText(editor.selection).trim().split(/\r?\n/)[0];
       if (search) show({ view: 'hits', search, root: repositories.rootOf(editor.document.uri) });
     }),
+    ...MENU_ACTIONS.map((action) =>
+      // Without a context the command was not called from the menu.
+      vscode.commands.registerCommand(`noosphere.graph.${action}`, (context?: MenuContext) => context?.hash && panel?.runAction(action, context)),
+    ),
     { dispose: () => panel?.dispose() },
   );
 }

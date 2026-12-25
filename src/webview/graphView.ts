@@ -1,4 +1,4 @@
-import type { Commit, Hit, Ref } from '../types.ts';
+import type { Commit, Hit, MenuContext, Ref } from '../types.ts';
 import { S, dayAndTime, h, highlight, minute } from './dom.ts';
 import { GraphLayout, type GraphRow } from './graph.ts';
 import { VirtualList } from './list.ts';
@@ -38,9 +38,13 @@ export class GraphView {
   private hits: Map<string, Hit> | undefined;
   private pattern: RegExp | undefined;
   private selected: string | undefined;
+  private onBranch = false;
 
   constructor(onSelect: (commit: Commit) => void) {
-    this.list = new VirtualList(S.graph, ROW_HEIGHT, (row: Row) => this.renderRow(row), ({ commit }) => onSelect(commit));
+    this.list = new VirtualList(S.graph, ROW_HEIGHT, (row: Row) => this.renderRow(row), ({ commit }) => {
+      this.setSelected(commit.hash);
+      onSelect(commit);
+    });
     this.element = h('div', { className: 'view graph-view' }, this.empty, this.head, this.list.element);
     this.setMessage(S.loading);
   }
@@ -50,6 +54,7 @@ export class GraphView {
   }
 
   start(refs: Ref[]): void {
+    this.onBranch = refs.some((ref) => ref.current && ref.kind === 'branch');
     this.refs = Map.groupBy(refs, (ref) => ref.hash);
     this.rows = [];
     this.index = new Map();
@@ -87,8 +92,19 @@ export class GraphView {
   }
 
   select(hash: string | undefined, reveal: boolean): void {
-    this.selected = hash;
+    this.setSelected(hash);
     this.list.select(this.index.get(hash ?? '') ?? -1, reveal);
+  }
+
+  /** The keyboard opens the context menu on the list, so the list stands for the selected commit. */
+  private setSelected(hash: string | undefined): void {
+    this.selected = hash;
+    const commit = this.commit(hash ?? '');
+    setContext(this.list.element, { preventDefaultContextMenuItems: true, ...(commit && this.commitContext(commit)) });
+  }
+
+  private commitContext({ hash, parents }: Commit): MenuContext {
+    return { noosphereTarget: 'commit', hash, merge: parents.length > 1, onBranch: this.onBranch };
   }
 
   /** Position of the selected commit among the hits, from 1, and their number. */
@@ -120,7 +136,7 @@ export class GraphView {
     const hit = this.hits?.get(commit.hash);
     const mark = (text: string) => (hit?.kind === 'commit' && this.pattern ? highlight(text, this.pattern) : [text]);
     const refs = this.refs.get(commit.hash) ?? [];
-    return h(
+    const row = h(
       'div',
       { className: `graph-row${this.hits && !hit ? ' dimmed' : ''}` },
       drawLanes(graph),
@@ -131,12 +147,22 @@ export class GraphView {
       h('span', { className: 'author', title: commit.author }, ...mark(commit.author)),
       h('span', { className: 'hash' }, commit.hash.slice(0, 7)),
     );
+    setContext(row, this.commitContext(commit));
+    return row;
   }
 }
 
 /** Name of a branch or tag, in the color of its line. */
 function refBadge(ref: Ref, color: number): HTMLElement {
-  return h('span', { className: `ref ref-${ref.kind} lane-${color % LANE_COLORS}${ref.current ? ' current' : ''}`, title: ref.name }, ref.name);
+  const badge = h('span', { className: `ref ref-${ref.kind} lane-${color % LANE_COLORS}${ref.current ? ' current' : ''}`, title: ref.name }, ref.name);
+  // A detached HEAD is not a target of its own, so the menu of the commit opens.
+  if (ref.kind !== 'head') setContext(badge, { noosphereTarget: ref.kind, ref: ref.id, current: ref.current });
+  return badge;
+}
+
+/** Tells VS Code what a right-click here is about. Inner elements win over outer ones. */
+function setContext(element: HTMLElement, context: Partial<MenuContext> & { preventDefaultContextMenuItems?: boolean }): void {
+  element.dataset.vscodeContext = JSON.stringify(context);
 }
 
 /** "+2 −1": how often the word was added and removed. */

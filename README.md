@@ -5,6 +5,7 @@ A VS Code extension for exploring the history of a Git repository.
 - **Graph:** the commits of all branches, remotes and tags, with date, author and commit ID. It can be limited to some branches and updates itself when a branch moves. A search started here marks the hits and jumps between them.
 - **History search:** type `code:` and a word, such as `code:discount`, and see every commit, on any branch, that added it or removed it, with date, author and the affected lines. The summary tells when it was first added, when it was last removed, and whether it is in the checked-out version. Without `code:`, the search looks at message, author and commit ID.
 - **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly. *Files* shows only the files that differ.
+- **Actions in the graph:** right-click a commit, branch or tag to switch branches, create branches and tags, merge, cherry-pick, revert, rename, delete or push.
 
 Clicking a commit opens a panel on the right with its message, date, author, committer and changed files. Clicking a file or a matching line opens VS Code's diff editor.
 
@@ -27,6 +28,17 @@ Open it from the "Noosphere" section or the title bar of the Source Control view
 | `Noosphere: Search Selection in Git History` | Also in the editor's context menu |
 | `Noosphere: Compare Two Branches` | Choose two branches or tags |
 | `Noosphere: Show Changed Files Between Two Branches` | Only the files |
+
+### Context menu of the graph
+
+| Right-click on | |
+| --- | --- |
+| Commit | Create a branch or tag here, check it out, cherry-pick, revert, copy ID or message |
+| Branch | Switch to it, merge it into the current branch, rename, push, delete, copy name |
+| Remote branch | Switch to it as a local branch, merge it into the current branch, copy name |
+| Tag | Check it out, push, delete, copy name |
+
+Noosphere asks before it merges, cherry-picks, reverts, deletes or pushes. It never pushes by force and never deletes anything on a remote. If a merge, cherry-pick or revert stops at a conflict, it can be aborted.
 
 The interface is available in English and German and follows VS Code's display language.
 

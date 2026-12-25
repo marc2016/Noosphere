@@ -21,6 +21,20 @@ export interface Ref {
   current: boolean;
 }
 
+/** What a right-click in the graph was made on. The "when" clauses in package.json read it. */
+export interface MenuContext {
+  noosphereTarget: 'commit' | 'branch' | 'remote' | 'tag';
+  /** The commit of the row. */
+  hash: string;
+  merge: boolean;
+  /** Whether a branch is checked out, not only a commit. */
+  onBranch: boolean;
+  /** Id of the branch or tag. */
+  ref?: string;
+  /** True for the checked-out branch. */
+  current?: boolean;
+}
+
 export interface SearchOptions {
   query: string;
   /** 'commit' looks at the message, the author and the commit id. */

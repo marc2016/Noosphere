@@ -4,10 +4,11 @@ import * as vscode from 'vscode';
 import { fileUri } from './content.ts';
 import type { Git } from './git.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
+import { runMenuAction, type MenuAction } from './menu.ts';
 import type { Repositories } from './repositories.ts';
 import { findPresence, searchHistory } from './search.ts';
 import { webviewStrings } from './strings.ts';
-import type { FromWebview, Hit, Ref, SearchOptions, ToWebview, View } from './types.ts';
+import type { FromWebview, Hit, MenuContext, Ref, SearchOptions, ToWebview, View } from './types.ts';
 
 const REFRESH_DELAY = 500;
 const HIT_INTERVAL = 100;
@@ -67,6 +68,19 @@ export class Panel implements vscode.Disposable {
     }
     if (request.root && request.root !== this.root) this.selectRepo(request.root);
     this.post({ type: 'show', view: request.view, ...(request.search !== undefined && { search: request.search }) });
+  }
+
+  /** Runs an entry of the graph's context menu. */
+  async runAction(action: MenuAction, context: MenuContext): Promise<void> {
+    const { root } = this;
+    if (!root) return;
+    try {
+      await runMenuAction(action, context, this.repositories, root, () => {
+        if (root === this.root) this.scheduleRefresh();
+      });
+    } catch (error) {
+      void vscode.window.showErrorMessage(messageOf(error));
+    }
   }
 
   private post(message: ToWebview): void {
