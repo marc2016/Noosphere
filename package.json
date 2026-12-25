@@ -4,6 +4,7 @@
   "description": "%description%",
   "version": "0.2.0",
   "publisher": "marc2016",
+  "icon": "media/icon.png",
   "private": true,
   "repository": { "type": "git", "url": "https://github.com/marc2016/Noosphere.git" },
   "engines": { "vscode": "^1.90.0" },
@@ -19,7 +20,7 @@
   },
   "contributes": {
     "commands": [
-      { "command": "noosphere.open", "category": "Noosphere", "title": "%command.open%", "icon": "$(git-merge)" },
+      { "command": "noosphere.open", "category": "Noosphere", "title": "%command.open%", "icon": { "light": "media/open-light.svg", "dark": "media/open-dark.svg" } },
       { "command": "noosphere.searchHistory", "category": "Noosphere", "title": "%command.search%", "icon": "$(search)" },
       { "command": "noosphere.searchSelection", "category": "Noosphere", "title": "%command.searchSelection%" },
       { "command": "noosphere.compareBranches", "category": "Noosphere", "title": "%command.compare%", "icon": "$(git-compare)" },
