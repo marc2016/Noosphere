@@ -32,6 +32,9 @@ test('loads the commits of all branches without the stash', async (t) => {
   const limited = await commits(repo, 1);
   assert.equal(limited.list.length, 1);
   assert.equal(limited.truncated, true);
+  const filtered: Commit[] = [];
+  await loadCommits(repo.git, 100, (batch) => filtered.push(...batch), undefined, ['refs/heads/main']);
+  assert.deepEqual(filtered.map((commit) => commit.subject), ['root']);
 });
 
 test('loads refs, peels tags and shows a detached HEAD', async (t) => {
@@ -60,6 +63,9 @@ test('lists the changed files of a commit', async (t) => {
   const detail = await loadDetail(repo.git, hash);
   assert.equal(detail.message, 'change\n\nbody text');
   assert.equal(detail.base, root);
+  assert.equal(detail.committer, 'Ada');
+  assert.equal(detail.committerEmail, 'ada@example.com');
+  assert.equal(detail.committerDate, 1_700_000_000 + 2 * 86_400);
   assert.deepEqual(detail.files, [
     { status: 'A', path: 'bin', added: null, removed: null },
     { status: 'M', path: 'c.txt', added: 1, removed: 1 },

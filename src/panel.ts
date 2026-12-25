@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import { fileUri } from './content.ts';
 import type { Git } from './git.ts';
-import { compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
+import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
 import type { Repositories } from './repositories.ts';
 import { findPresence, searchHistory } from './search.ts';
 import { webviewStrings } from './strings.ts';
@@ -29,6 +29,8 @@ export class Panel implements vscode.Disposable {
   private graphRun: AbortController | undefined;
   private searchRun: AbortController | undefined;
   private refreshTimer: NodeJS.Timeout | undefined;
+  /** Ids of the branches to show and search. Empty for everything. */
+  private filter: string[] = [];
   /** State of all refs when the graph was loaded. */
   private loadedRefs = '';
 
@@ -81,6 +83,10 @@ export class Panel implements vscode.Disposable {
     return this.repositories.git(this.root);
   }
 
+  private get revisions(): string[] {
+    return this.filter.length ? this.filter : ALL_REFS;
+  }
+
   private async handle(message: FromWebview): Promise<void> {
     switch (message.type) {
       case 'ready': {
@@ -95,6 +101,9 @@ export class Panel implements vscode.Disposable {
       case 'selectRepo':
         return this.selectRepo(message.root);
       case 'refresh':
+        return this.loadGraph();
+      case 'filter':
+        this.filter = message.refs;
         return this.loadGraph();
       case 'search':
         return this.search(message.id, message.options);
@@ -131,6 +140,7 @@ export class Panel implements vscode.Disposable {
   private selectRepo(root: string): void {
     this.searchRun?.abort();
     this.root = root;
+    this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
     this.loadGraph().catch((error) => this.reportError(error));
   }
@@ -142,9 +152,11 @@ export class Panel implements vscode.Disposable {
     const [refs, shallow] = await Promise.all([loadRefs(git), isShallow(git)]);
     if (run.signal.aborted) return;
     this.loadedRefs = fingerprint(refs);
-    this.post({ type: 'graphStart', root: git.root, refs, shallow });
+    // A filtered branch may have been deleted since.
+    this.filter = this.filter.filter((id) => refs.some((ref) => ref.id === id));
+    this.post({ type: 'graphStart', root: git.root, refs, filter: this.filter, shallow });
     const limit = vscode.workspace.getConfiguration('noosphere').get('maxGraphCommits', 50_000);
-    const { truncated } = await loadCommits(git, limit, (commits) => this.post({ type: 'commits', commits }), run.signal);
+    const { truncated } = await loadCommits(git, limit, (commits) => this.post({ type: 'commits', commits }), run.signal, this.revisions);
     if (!run.signal.aborted) this.post({ type: 'graphDone', truncated });
   }
 
@@ -173,7 +185,7 @@ export class Panel implements vscode.Disposable {
       const { git } = this;
       const [presence] = await Promise.all([
         options.scope === 'content' ? findPresence(git, options, run.signal) : null,
-        searchHistory(git, options, (hit) => hits.push(hit), run.signal),
+        searchHistory(git, options, (hit) => hits.push(hit), run.signal, this.revisions),
       ]);
       flush();
       this.post({ type: 'searchDone', id, presence });

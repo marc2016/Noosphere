@@ -1,8 +1,9 @@
-import { matcher } from '../matcher.ts';
+import { CODE_PREFIX, matcher, parseInput } from '../matcher.ts';
 import type { Commit, CommitDetail, FromWebview, Hit, SearchOptions, ToWebview, View } from '../types.ts';
 import { CompareView } from './compareView.ts';
 import { DetailView } from './detailView.ts';
 import { S, format, h } from './dom.ts';
+import { BranchFilter } from './branchFilter.ts';
 import { GraphView } from './graphView.ts';
 import { HitsView } from './hitsView.ts';
 
@@ -19,6 +20,7 @@ let refresh: { start: Extract<ToWebview, { type: 'graphStart' }>; commits: Commi
 let selected: { commit: Commit; detail?: CommitDetail } | undefined;
 let search: { id: number; options: SearchOptions; pattern: RegExp; hits: Map<string, Hit>; running: boolean } | undefined;
 let searches = 0;
+let view: View = 'graph';
 
 const graph = new GraphView((commit) => select(commit, 'graph'));
 const hits = new HitsView((hit) => select(hit.commit, 'hits'));
@@ -30,6 +32,7 @@ const detail = new DetailView({
     const commit = graph.commit(hash);
     if (commit) select(commit);
   },
+  close: () => deselect(),
 });
 
 // Toolbar
@@ -38,45 +41,52 @@ const views: Record<View, { element: HTMLElement; tab: HTMLButtonElement }> = {
   graph: { element: graph.element, tab: tab('graph', S.graph) },
   hits: { element: hits.element, tab: tab('hits', S.hits) },
   compare: { element: compare.element, tab: tab('compare', S.compare) },
+  files: { element: compare.element, tab: tab('files', S.files) },
 };
 const repoSelect = h('select', { ariaLabel: S.repository, title: S.repository, hidden: true, onchange: () => send({ type: 'selectRepo', root: repoSelect.value }) });
 const query = h('input', { type: 'search', placeholder: S.searchPlaceholder, ariaLabel: S.searchPlaceholder, spellcheck: false });
 const matchCase = toggle('Aa', S.matchCase);
 const wholeWord = toggle('ab', S.wholeWord);
 wholeWord.classList.add('whole-word');
-const scope = h(
-  'select',
-  { ariaLabel: S.scope, title: S.scope, onchange: () => rerun() },
-  h('option', { value: 'content' }, S.scopeContent),
-  h('option', { value: 'message' }, S.scopeMessage),
-);
 const submit = h('button', { type: 'submit' }, S.search);
-const form = h('form', { role: 'search' }, query, matchCase, wholeWord, scope, submit);
+const previousHit = h('button', { type: 'button', className: 'icon', title: S.previousHit, ariaLabel: S.previousHit, onclick: () => jump(-1) }, '↑');
+const nextHit = h('button', { type: 'button', className: 'icon', title: S.nextHit, ariaLabel: S.nextHit, onclick: () => jump(1) }, '↓');
+const hitCounter = h('span', { role: 'status' });
+const hitNavigation = h('div', { className: 'hit-navigation', hidden: true }, hitCounter, previousHit, nextHit);
+const filter = new BranchFilter((refs) => {
+  send({ type: 'filter', refs });
+  rerun();
+});
+const form = h('form', { role: 'search' }, query, matchCase, wholeWord, submit);
+const detailSplitter = splitter();
 const notice = h('div', { className: 'notice', role: 'status', hidden: true });
 const errorBar = h('div', { className: 'notice error', role: 'alert', hidden: true });
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (search?.running && submit.textContent === S.cancel && query.value === search.options.query) stopSearch();
+  if (search?.running && sameOptions(search.options, readOptions())) stopSearch();
+  else if (view === 'graph' && search && !search.running && sameOptions(search.options, readOptions())) jump(1);
   else startSearch();
 });
 query.addEventListener('input', () => {
   updateSubmit();
-  if (!query.value) clearSearch();
+  if (!readOptions().query) clearSearch();
 });
 
 document.body.append(
   h(
     'header',
     {},
-    h('div', { className: 'tabs', role: 'tablist' }, views.graph.tab, views.hits.tab, views.compare.tab),
+    h('div', { className: 'tabs', role: 'tablist' }, views.graph.tab, views.hits.tab, views.compare.tab, views.files.tab),
+    filter.element,
     form,
+    hitNavigation,
     repoSelect,
     h('button', { type: 'button', className: 'icon', title: S.refresh, ariaLabel: S.refresh, onclick: () => send({ type: 'refresh' }) }, '⟳'),
   ),
   errorBar,
   notice,
-  h('main', {}, h('div', { className: 'views' }, graph.element, hits.element, compare.element), splitter(), detail.element),
+  h('main', {}, h('div', { className: 'views' }, graph.element, hits.element, compare.element), detailSplitter, detail.element),
 );
 showView('graph');
 
@@ -94,7 +104,7 @@ function toggle(label: string, title: string): HTMLButtonElement {
 }
 
 function splitter(): HTMLElement {
-  const bar = h('div', { className: 'splitter', role: 'separator', title: S.resizeDetail });
+  const bar = h('div', { className: 'splitter', hidden: true, role: 'separator', title: S.resizeDetail });
   bar.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     bar.setPointerCapture(event.pointerId);
@@ -105,13 +115,18 @@ function splitter(): HTMLElement {
   return bar;
 }
 
-function showView(view: View): void {
+function showView(next: View): void {
+  view = next;
   for (const [name, { element, tab }] of Object.entries(views)) {
-    element.hidden = name !== view;
+    element.hidden = element !== views[view].element;
     tab.ariaSelected = String(name === view);
   }
-  compare.setVisible(view === 'compare');
+  const isComparison = view === 'compare' || view === 'files';
+  compare.setVisible(isComparison, view === 'files');
+  renderDetail();
   if (view === 'graph') graph.select(selected?.commit.hash, true);
+  filter.element.hidden = isComparison;
+  updateNavigation();
 }
 
 // Selected commit
@@ -122,36 +137,70 @@ function select(commit: Commit, source?: View): void {
   if (source !== 'hits') hits.select(commit.hash);
   detail.element.scrollTop = 0;
   renderDetail();
+  updateNavigation();
   send({ type: 'detail', hash: commit.hash });
 }
 
+function deselect(): void {
+  selected = undefined;
+  graph.select(undefined, false);
+  hits.select(undefined);
+  compare.clearSelection();
+  renderDetail();
+  updateNavigation();
+}
+
 function renderDetail(): void {
-  if (selected) detail.render(selected.commit, selected.detail, search?.hits.get(selected.commit.hash), search?.pattern);
+  if (selected && view !== 'files') detail.render(selected.commit, selected.detail, search?.hits.get(selected.commit.hash), search?.pattern);
   else detail.clear();
+  detailSplitter.hidden = detail.element.hidden;
 }
 
 // Search
 
-function startSearch(): void {
-  if (!query.value.trim() || !root) return;
-  const options: SearchOptions = {
-    query: query.value,
-    scope: scope.value as SearchOptions['scope'],
+function readOptions(): SearchOptions {
+  return {
+    ...parseInput(query.value),
     matchCase: matchCase.ariaPressed === 'true',
     wholeWord: wholeWord.ariaPressed === 'true',
   };
+}
+
+function sameOptions(a: SearchOptions, b: SearchOptions): boolean {
+  return a.query === b.query && a.scope === b.scope && a.matchCase === b.matchCase && a.wholeWord === b.wholeWord;
+}
+
+/** Searches in the graph if it is open, and otherwise in the list of hits. */
+function startSearch(): void {
+  const options = readOptions();
+  if (!options.query || !root) return;
   search = { id: ++searches, options, pattern: matcher(options), hits: new Map(), running: true };
   hits.start(options.query, search.pattern, options.scope === 'content');
-  graph.setHits(search.hits);
+  graph.setHits(search.hits, search.pattern);
+  views.hits.tab.textContent = S.hits;
   renderDetail();
   updateSubmit();
-  showView('hits');
+  showView(view === 'graph' ? 'graph' : 'hits');
   send({ type: 'search', id: search.id, options });
 }
 
 /** Repeats the search after an option was changed. */
 function rerun(): void {
   if (search) startSearch();
+}
+
+/** Goes to the next hit in the graph. */
+function jump(direction: 1 | -1): void {
+  const commit = graph.nextHit(direction);
+  if (commit) select(commit);
+}
+
+function updateNavigation(): void {
+  hitNavigation.hidden = view !== 'graph' || !search;
+  if (hitNavigation.hidden) return;
+  const { at, count } = graph.hitPosition();
+  hitCounter.textContent = search!.running ? `${count} …` : count ? `${at || '–'} / ${count}` : S.noHitsShort;
+  previousHit.disabled = nextHit.disabled = !count;
 }
 
 function stopSearch(message = ''): void {
@@ -173,7 +222,8 @@ function clearSearch(): void {
 }
 
 function updateSubmit(): void {
-  submit.textContent = search?.running && query.value === search.options.query ? S.cancel : S.search;
+  updateNavigation();
+  submit.textContent = search?.running && sameOptions(search.options, readOptions()) ? S.cancel : S.search;
 }
 
 // Messages from the extension
@@ -181,6 +231,7 @@ function updateSubmit(): void {
 function applyGraphStart(message: Extract<ToWebview, { type: 'graphStart' }>): void {
   graph.start(message.refs);
   compare.setRefs(message.refs);
+  filter.setRefs(message.refs, message.filter);
   setNotice(message.shallow ? S.shallow : '');
 }
 
@@ -199,7 +250,7 @@ function receive(message: ToWebview): void {
         root = message.current ?? undefined;
         refresh = selected = undefined;
         clearSearch();
-        applyGraphStart({ type: 'graphStart', root: '', refs: [], shallow: false });
+        applyGraphStart({ type: 'graphStart', root: '', refs: [], filter: [], shallow: false });
       }
       if (!root) graph.setMessage(S.noRepo);
       return;
@@ -220,16 +271,17 @@ function receive(message: ToWebview): void {
         refresh = undefined;
       }
       graph.done();
+      updateNavigation();
       if (message.truncated && notice.hidden) setNotice(format(S.truncated, graph.size));
       return;
     case 'show':
       showView(message.view);
       if (message.search !== undefined) {
-        query.value = message.search;
+        query.value = CODE_PREFIX + message.search;
         startSearch();
       } else if (message.view === 'hits') {
+        query.value ||= CODE_PREFIX;
         query.focus();
-        query.select();
       }
       return;
     case 'hits':
@@ -237,14 +289,20 @@ function receive(message: ToWebview): void {
       for (const hit of message.hits) search.hits.set(hit.commit.hash, hit);
       hits.add(message.hits);
       views.hits.tab.textContent = `${S.hits} (${search.hits.size})`;
-      graph.setHits(search.hits);
+      graph.setHits(search.hits, search.pattern);
+      updateNavigation();
       return;
     case 'searchDone':
       if (message.id !== search?.id || !search.running) return;
       search.running = false;
       views.hits.tab.textContent = `${S.hits} (${search.hits.size})`;
-      if (message.error) hits.stop(message.error);
-      else hits.done(message.presence);
+      if (message.error) {
+        hits.stop(message.error);
+        if (view === 'graph') receive({ type: 'error', message: message.error });
+      } else {
+        hits.done(message.presence, filter.active);
+        if (view === 'graph' && !graph.hitPosition().at) jump(1);
+      }
       renderDetail();
       updateSubmit();
       return;

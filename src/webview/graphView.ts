@@ -1,11 +1,13 @@
 import type { Commit, Hit, Ref } from '../types.ts';
-import { S, day, dayAndTime, h } from './dom.ts';
+import { S, dayAndTime, h, highlight, minute } from './dom.ts';
 import { GraphLayout, type GraphRow } from './graph.ts';
 import { VirtualList } from './list.ts';
 
 const ROW_HEIGHT = 24;
 const LANE_WIDTH = 14;
 const MAX_LANES = 12;
+/** Leaves room for the column's title. */
+const MIN_WIDTH = 54;
 const LANE_COLORS = 6;
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -18,6 +20,15 @@ interface Row {
 export class GraphView {
   readonly element: HTMLElement;
   private readonly list: VirtualList<Row>;
+  private readonly head = h(
+    'div',
+    { className: 'graph-row graph-head' },
+    h('span', { className: 'lanes' }, S.graph),
+    h('span', { className: 'subject' }, S.description),
+    h('span', { className: 'date' }, S.date),
+    h('span', { className: 'author' }, S.author),
+    h('span', { className: 'hash' }, S.commit),
+  );
   private readonly empty = h('p', { className: 'placeholder', hidden: true });
   private rows: Row[] = [];
   private index = new Map<string, number>();
@@ -25,11 +36,12 @@ export class GraphView {
   private refs = new Map<string, Ref[]>();
   private lanes = 1;
   private hits: Map<string, Hit> | undefined;
+  private pattern: RegExp | undefined;
   private selected: string | undefined;
 
   constructor(onSelect: (commit: Commit) => void) {
     this.list = new VirtualList(S.graph, ROW_HEIGHT, (row: Row) => this.renderRow(row), ({ commit }) => onSelect(commit));
-    this.element = h('div', { className: 'view' }, this.empty, this.list.element);
+    this.element = h('div', { className: 'view graph-view' }, this.empty, this.head, this.list.element);
     this.setMessage(S.loading);
   }
 
@@ -55,7 +67,7 @@ export class GraphView {
       this.rows.push({ commit, graph });
     }
     if (this.rows.length) this.setMessage('');
-    this.list.element.style.setProperty('--graph-width', `${Math.min(this.lanes, MAX_LANES) * LANE_WIDTH + 8}px`);
+    this.element.style.setProperty('--graph-width', `${Math.max(MIN_WIDTH, Math.min(this.lanes, MAX_LANES) * LANE_WIDTH + 8)}px`);
     this.select(this.selected, false);
   }
 
@@ -66,7 +78,7 @@ export class GraphView {
   setMessage(message: string): void {
     this.empty.textContent = message;
     this.empty.hidden = !message;
-    this.list.element.hidden = !!message;
+    this.list.element.hidden = this.head.hidden = !!message;
   }
 
   commit(hash: string): Commit | undefined {
@@ -79,40 +91,61 @@ export class GraphView {
     this.list.select(this.index.get(hash ?? '') ?? -1, reveal);
   }
 
+  /** Position of the selected commit among the hits, from 1, and their number. */
+  hitPosition(): { at: number; count: number } {
+    const rows = this.hitRows();
+    return { at: rows.indexOf(this.index.get(this.selected ?? '') ?? -1) + 1, count: rows.length };
+  }
+
+  /** The hit below (1) or above (-1) the selected commit, starting over at the end. */
+  nextHit(direction: 1 | -1): Commit | undefined {
+    const rows = this.hitRows();
+    const current = this.index.get(this.selected ?? '') ?? -1;
+    const row = direction > 0 ? (rows.find((i) => i > current) ?? rows[0]) : (rows.findLast((i) => i < current) ?? rows.at(-1));
+    return row === undefined ? undefined : this.rows[row]!.commit;
+  }
+
+  private hitRows(): number[] {
+    return [...(this.hits?.keys() ?? [])].flatMap((hash) => this.index.get(hash) ?? []).sort((a, b) => a - b);
+  }
+
   /** Marks the hits of a search and dims all other commits. */
-  setHits(hits: Map<string, Hit> | undefined): void {
+  setHits(hits: Map<string, Hit> | undefined, pattern?: RegExp): void {
     this.hits = hits;
+    this.pattern = pattern;
     this.list.update();
   }
 
   private renderRow({ commit, graph }: Row): HTMLElement {
     const hit = this.hits?.get(commit.hash);
+    const mark = (text: string) => (hit?.kind === 'commit' && this.pattern ? highlight(text, this.pattern) : [text]);
     const refs = this.refs.get(commit.hash) ?? [];
     return h(
       'div',
       { className: `graph-row${this.hits && !hit ? ' dimmed' : ''}` },
       drawLanes(graph),
       hit && hitBadge(hit),
-      ...refs.map(refBadge),
-      h('span', { className: 'subject', title: commit.subject }, commit.subject),
-      h('span', { className: 'author' }, commit.author),
-      h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
+      ...refs.map((ref) => refBadge(ref, graph.color)),
+      h('span', { className: 'subject', title: commit.subject }, ...mark(commit.subject)),
+      h('span', { className: 'date', title: dayAndTime(commit.date) }, minute(commit.date)),
+      h('span', { className: 'author', title: commit.author }, ...mark(commit.author)),
+      h('span', { className: 'hash' }, commit.hash.slice(0, 7)),
     );
   }
 }
 
-export function refBadge(ref: Ref): HTMLElement {
-  return h('span', { className: `ref ref-${ref.kind}${ref.current ? ' current' : ''}`, title: ref.name }, ref.name);
+/** Name of a branch or tag, in the color of its line. */
+function refBadge(ref: Ref, color: number): HTMLElement {
+  return h('span', { className: `ref ref-${ref.kind} lane-${color % LANE_COLORS}${ref.current ? ' current' : ''}`, title: ref.name }, ref.name);
 }
 
 /** "+2 −1": how often the word was added and removed. */
 export function hitBadge(hit: Hit): HTMLElement {
   const badge = h('span', { className: `hit-badge ${hit.kind}` });
-  if (hit.kind === 'message') badge.append('✉');
   if (hit.added) badge.append(h('span', { className: 'plus' }, `+${hit.added}`));
   if (hit.removed) badge.append(h('span', { className: 'minus' }, `−${hit.removed}`));
   if (!badge.hasChildNodes()) badge.append('●');
-  badge.title = { added: S.added, removed: S.removed, moved: S.movedHint, message: S.scopeMessage }[hit.kind];
+  badge.title = { added: S.added, removed: S.removed, moved: S.movedHint, commit: S.scopeCommit }[hit.kind];
   return badge;
 }
 

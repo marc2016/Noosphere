@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseInput } from '../src/matcher.ts';
 import { findPresence, parsePath, searchHistory } from '../src/search.ts';
 import type { Hit, SearchOptions } from '../src/types.ts';
 import { TestRepo } from './helpers.ts';
@@ -110,14 +111,27 @@ test('is not disturbed by the git configuration', async (t) => {
   assert.equal(hit?.files[0]?.path, 'dir/a.txt');
 });
 
-test('searches commit messages including the body', async (t) => {
+test('searches message, author and commit id', async (t) => {
   const repo = new TestRepo(t);
   repo.commit('first\n\nmentions the Needle here');
-  repo.commit('needles');
-  const subjects = async (options: Partial<SearchOptions>) => (await find(repo, 'needle', { scope: 'message', ...options })).map((hit) => hit.commit.subject);
+  const hash = repo.commit('needles');
+  const subjects = async (options: Partial<SearchOptions>) => (await find(repo, 'needle', { scope: 'commit', ...options })).map((hit) => hit.commit.subject);
   assert.deepEqual(await subjects({}), ['needles', 'first']);
   assert.deepEqual(await subjects({ wholeWord: true }), ['first']);
   assert.deepEqual(await subjects({ matchCase: true }), ['needles']);
+  assert.deepEqual(brief(await find(repo, 'ada', { scope: 'commit' })).length, 2);
+  assert.deepEqual((await find(repo, hash.slice(0, 7), { scope: 'commit' })).map((hit) => hit.commit.hash), [hash]);
+});
+
+test('can be limited to some branches', async (t) => {
+  const repo = new TestRepo(t);
+  repo.commit('root', { 'a.txt': 'needle\n' });
+  repo.run('switch', '-q', '-c', 'side');
+  repo.commit('on side', { 'b.txt': 'needle\n' });
+  const hits: Hit[] = [];
+  const options: SearchOptions = { query: 'needle', scope: 'content', matchCase: false, wholeWord: false };
+  await searchHistory(repo.git, options, (hit) => hits.push(hit), undefined, ['refs/heads/main']);
+  assert.deepEqual(brief(hits), ['root: added +1 -0']);
 });
 
 test('can be cancelled', async (t) => {
@@ -143,4 +157,11 @@ test('unquotes paths of diff headers', () => {
   assert.equal(parsePath('/dev/null'), undefined);
   assert.equal(parsePath('b/with space.txt\t'), 'with space.txt');
   assert.equal(parsePath('"b/tab\\tquote\\"back\\\\.txt"'), 'tab\tquote"back\\.txt');
+});
+
+test('reads the code: prefix', () => {
+  assert.deepEqual(parseInput(' fix login '), { scope: 'commit', query: 'fix login' });
+  assert.deepEqual(parseInput('Code: foo bar '), { scope: 'content', query: 'foo bar' });
+  assert.deepEqual(parseInput('code:'), { scope: 'content', query: '' });
+  assert.deepEqual(parseInput('encode:x'), { scope: 'commit', query: 'encode:x' });
 });

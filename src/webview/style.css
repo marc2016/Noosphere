@@ -90,7 +90,7 @@ header {
 .tab:hover { color: var(--vscode-foreground); }
 .tab[aria-selected='true'] { color: var(--vscode-foreground); border-bottom-color: var(--vscode-focusBorder); }
 form { display: flex; flex: 1 1 380px; align-items: center; gap: 4px; min-width: 0; }
-form input {
+input[type='search'] {
   flex: 1;
   min-width: 80px;
   padding: 3px 8px;
@@ -99,7 +99,7 @@ form input {
   color: var(--vscode-input-foreground);
   background: var(--vscode-input-background);
 }
-form input::placeholder { color: var(--vscode-input-placeholderForeground); }
+input::placeholder { color: var(--vscode-input-placeholderForeground); }
 
 .notice { padding: 5px 12px; background: var(--vscode-inputValidation-infoBackground); border-bottom: 1px solid var(--border); }
 .notice.error { background: var(--vscode-inputValidation-errorBackground); white-space: pre-wrap; }
@@ -113,6 +113,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .detail { flex: none; width: 36%; max-width: 75%; overflow: auto; padding: 12px; }
 .placeholder { margin: 0; padding: 12px; color: var(--muted); }
 .detail > .placeholder { padding: 0; }
+.close { float: right; margin: -4px -4px 0 8px; }
 
 /* Lists */
 .list { flex: 1; min-height: 0; overflow: auto; outline: none; }
@@ -121,19 +122,32 @@ main { flex: 1; display: flex; min-height: 0; }
 .row:hover { background: var(--vscode-list-hoverBackground); }
 .row[aria-selected='true'] { background: var(--vscode-list-inactiveSelectionBackground); }
 .list:focus .row[aria-selected='true'] { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
-.list:focus .row[aria-selected='true'] :is(.author, .date, .path) { color: inherit; }
+.list:focus .row[aria-selected='true'] :is(.author, .date, .path, .hash) { color: inherit; }
 
 .graph-row { display: flex; align-items: center; gap: 6px; }
 .compare-commits .graph-row { padding-left: 12px; }
 .graph-row.dimmed > :not(.lanes) { opacity: 0.45; }
 .lanes { flex: none; width: var(--graph-width); overflow: hidden; }
-.lane { fill: none; stroke-width: 2; }
-.lane-0 { stroke: var(--lane-0); } .dot.lane-0 { fill: var(--lane-0); }
-.lane-1 { stroke: var(--lane-1); } .dot.lane-1 { fill: var(--lane-1); }
-.lane-2 { stroke: var(--lane-2); } .dot.lane-2 { fill: var(--lane-2); }
-.lane-3 { stroke: var(--lane-3); } .dot.lane-3 { fill: var(--lane-3); }
-.lane-4 { stroke: var(--lane-4); } .dot.lane-4 { fill: var(--lane-4); }
-.lane-5 { stroke: var(--lane-5); } .dot.lane-5 { fill: var(--lane-5); }
+.lane { fill: none; stroke: var(--lane-color); stroke-width: 2; }
+.dot { fill: var(--lane-color); }
+.lane-0 { --lane-color: var(--lane-0); }
+.lane-1 { --lane-color: var(--lane-1); }
+.lane-2 { --lane-color: var(--lane-2); }
+.lane-3 { --lane-color: var(--lane-3); }
+.lane-4 { --lane-color: var(--lane-4); }
+.lane-5 { --lane-color: var(--lane-5); }
+
+.graph-head { flex: none; height: 26px; padding-right: 12px; border-bottom: 1px solid var(--border); color: var(--muted); font-weight: 600; }
+.graph-head .lanes { padding-left: 6px; }
+.graph-view { container-type: inline-size; }
+.graph-view .author { flex: 0 0 130px; }
+.graph-view .date { flex: 0 0 135px; text-align: left; }
+.graph-view .list { scrollbar-gutter: stable; }
+.graph-head { scrollbar-gutter: stable; overflow: hidden auto; }
+.hash { flex: 0 0 62px; color: var(--muted); font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
+.graph-head .hash { font: inherit; }
+@container (max-width: 640px) { .graph-view .hash { display: none; } }
+@container (max-width: 520px) { .graph-view .author { display: none; } }
 
 .subject { flex: 1; min-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .author { flex: 0 1 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
@@ -147,14 +161,39 @@ main { flex: 1; display: flex; min-height: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  border: 1px solid var(--vscode-charts-blue);
+  border: 1px solid var(--lane-color);
   border-radius: 9px;
   font-size: 0.85em;
   line-height: 16px;
 }
-.ref-remote { border-color: var(--vscode-charts-purple); }
-.ref-tag { border-color: var(--vscode-charts-yellow); border-radius: 2px; }
-.ref.current { color: var(--vscode-badge-foreground); background: var(--vscode-badge-background); font-weight: 600; }
+.ref-branch, .ref-head { background: color-mix(in srgb, var(--lane-color) 22%, transparent); }
+.ref-remote { border-style: dashed; }
+.ref-tag { border-radius: 2px; }
+.ref.current { border-width: 2px; line-height: 14px; font-weight: 700; }
+
+/* Branch filter */
+.filter { position: relative; }
+.filter > button { padding: 3px 8px; border: 1px solid var(--vscode-dropdown-border, var(--border)); border-radius: 2px; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter.active > button { border-color: var(--vscode-focusBorder); color: var(--vscode-inputOption-activeForeground); background: var(--vscode-inputOption-activeBackground); }
+.filter-menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 300px;
+  max-width: 80vw;
+  padding: 8px;
+  border: 1px solid var(--vscode-widget-border, var(--border));
+  border-radius: 4px;
+  color: var(--vscode-menu-foreground, inherit);
+  background: var(--vscode-menu-background, var(--vscode-editor-background));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, transparent);
+}
+.filter-menu input[type='search'] { width: 100%; }
+.filter-options { max-height: 50vh; margin: 8px 0; overflow: auto; }
+.filter-options h3 { margin: 8px 0 4px; color: var(--muted); font-weight: 600; }
+.filter-options label { display: flex; align-items: center; gap: 6px; padding: 3px 0; overflow-wrap: anywhere; cursor: pointer; }
+.hit-navigation { display: flex; align-items: center; gap: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Hits */
 .plus { color: var(--added); }
@@ -187,6 +226,9 @@ code, .message { font-family: var(--vscode-editor-font-family); font-size: 0.92e
 .detail h2 { margin: 0 0 8px; font-size: 1.15em; overflow-wrap: anywhere; }
 h3 { margin: 16px 0 6px; font-size: 1em; }
 .meta { margin: 0 0 6px; color: var(--muted); overflow-wrap: anywhere; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 10px 0; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
 .message { margin: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .match-file { margin-bottom: 10px; }
 .match-file > .path { overflow-wrap: anywhere; }

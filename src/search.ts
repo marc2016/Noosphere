@@ -11,27 +11,35 @@ const SNIPPET_LENGTH = 240;
 const COMMIT_MARK = '\x01';
 
 /**
- * Finds the commits, on any branch, that changed how often a word occurs,
- * newest first. Lines that were only edited around the word are no hits.
+ * Finds the commits, by default on any branch, that changed how often a word
+ * occurs, newest first. Lines that were only edited around it are no hits.
  */
-export async function searchHistory(git: Git, options: SearchOptions, onHit: (hit: Hit) => void, signal?: AbortSignal): Promise<void> {
-  return options.scope === 'message' ? searchMessages(git, options, onHit, signal) : searchContent(git, options, onHit, signal);
+export async function searchHistory(
+  git: Git,
+  options: SearchOptions,
+  onHit: (hit: Hit) => void,
+  signal?: AbortSignal,
+  revisions: string[] = ALL_REFS,
+): Promise<void> {
+  const search = options.scope === 'commit' ? searchCommits : searchContent;
+  return search(git, options, onHit, signal, revisions);
 }
 
-async function searchMessages(git: Git, options: SearchOptions, onHit: (hit: Hit) => void, signal?: AbortSignal): Promise<void> {
+type Search = (git: Git, options: SearchOptions, onHit: (hit: Hit) => void, signal: AbortSignal | undefined, revisions: string[]) => Promise<void>;
+
+const searchCommits: Search = async (git, options, onHit, signal, revisions) => {
   const pattern = matcher(options);
   const reader = recordReader(6, (fields) => {
-    if (fields[5]!.search(pattern) < 0) return;
-    onHit({ commit: parseCommit(fields), kind: 'message', added: 0, removed: 0, files: [] });
+    const commit = parseCommit(fields);
+    const isMatch = [fields[5]!, commit.author].some((text) => text.search(pattern) >= 0) || isIdPrefix(options.query, commit.hash);
+    if (isMatch) onHit({ commit, kind: 'commit', added: 0, removed: 0, files: [] });
   });
-  await git.stream(
-    ['log', ...ALL_REFS, '-z', `--format=${COMMIT_FORMAT}%x00%B`, '--fixed-strings', ...(options.matchCase ? [] : ['-i']), `--grep=${options.query}`],
-    reader.write,
-    { signal },
-  );
-}
+  await git.stream(['log', ...revisions, '-z', `--format=${COMMIT_FORMAT}%x00%B`], reader.write, { signal });
+};
 
-async function searchContent(git: Git, options: SearchOptions, onHit: (hit: Hit) => void, signal?: AbortSignal): Promise<void> {
+const isIdPrefix = (query: string, hash: string) => /^[0-9a-f]{4,}$/i.test(query) && hash.startsWith(query.toLowerCase());
+
+const searchContent: Search = async (git, options, onHit, signal, revisions) => {
   // -S only looks at files whose number of occurrences changed. It knows no
   // word boundaries, and "foo" becoming "foobar" leaves its count unchanged,
   // so whole words use -G, which reports every changed line with the text.
@@ -41,7 +49,7 @@ async function searchContent(git: Git, options: SearchOptions, onHit: (hit: Hit)
   await git.stream(
     [
       'log',
-      ...ALL_REFS,
+      ...revisions,
       pick,
       ...(options.matchCase ? [] : ['-i']),
       `--format=${COMMIT_MARK}${COMMIT_FORMAT}`,
@@ -61,7 +69,7 @@ async function searchContent(git: Git, options: SearchOptions, onHit: (hit: Hit)
   );
   lines.end();
   parser.end();
-}
+};
 
 /** Reads `git log --patch --cc --unified=0` and counts the matches per file. */
 class HitParser {

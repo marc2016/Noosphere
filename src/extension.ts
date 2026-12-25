@@ -25,9 +25,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     status,
     repositories.onDidChange(updateStatus),
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new CommitContentProvider((root) => repositories.git(root))),
+    // Always empty, so that VS Code shows the buttons from "viewsWelcome".
+    vscode.window.registerTreeDataProvider('noosphere.actions', { getChildren: () => [], getTreeItem: (item: vscode.TreeItem) => item }),
     vscode.commands.registerCommand('noosphere.open', () => show({ view: 'graph' })),
     vscode.commands.registerCommand('noosphere.searchHistory', () => show({ view: 'hits' })),
     vscode.commands.registerCommand('noosphere.compareBranches', () => show({ view: 'compare' })),
+    vscode.commands.registerCommand('noosphere.changedFiles', () => show({ view: 'files' })),
     vscode.commands.registerCommand('noosphere.searchSelection', () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;

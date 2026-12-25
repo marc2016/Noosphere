@@ -3,7 +3,9 @@ import { S, day, dayAndTime, format, h } from './dom.ts';
 import { fileList } from './files.ts';
 import { VirtualList } from './list.ts';
 
-/** Commits and files in which two branches or tags differ. */
+type Mode = 'base' | 'direct';
+
+/** Commits and files in which two branches or tags differ, or only the files. */
 export class CompareView {
   readonly element: HTMLElement;
   private readonly send: (message: FromWebview) => void;
@@ -13,11 +15,12 @@ export class CompareView {
   private readonly result = h('div', { className: 'compare-result', hidden: true });
   private readonly listA: VirtualList<Commit>;
   private readonly listB: VirtualList<Commit>;
+  private readonly commits = h('div', { className: 'compare-commits' });
   private readonly titleA = h('h3');
   private readonly titleB = h('h3');
   private readonly emptyA = h('p', { className: 'placeholder' }, S.noneOnlyIn);
   private readonly emptyB = h('p', { className: 'placeholder' }, S.noneOnlyIn);
-  private readonly mode = h('select', { ariaLabel: S.filesView, onchange: () => this.renderFiles() });
+  private readonly mode = h('select', { ariaLabel: S.filesView, onchange: () => this.chooseMode() });
   private readonly note = h('p', { className: 'meta' });
   private readonly files = h('div', { className: 'compare-files' });
   private refs = new Map<string, Ref>();
@@ -25,19 +28,26 @@ export class CompareView {
   private request = 0;
   private stale = true;
   private visible = false;
+  private filesOnly = false;
+  /** The files view answers "what is different", the comparison "what did the branch do". */
+  private readonly modes: { all: Mode; filesOnly: Mode } = { all: 'base', filesOnly: 'direct' };
 
   constructor(send: (message: FromWebview) => void, onSelect: (commit: Commit) => void) {
     this.send = send;
-    const list = () => new VirtualList(S.compare, 24, commitRow, onSelect);
-    this.listA = list();
-    this.listB = list();
+    this.listA = new VirtualList(S.base, 24, commitRow, (commit: Commit) => {
+      this.listB.select(-1, false);
+      onSelect(commit);
+    });
+    this.listB = new VirtualList(S.compareWith, 24, commitRow, (commit: Commit) => {
+      this.listA.select(-1, false);
+      onSelect(commit);
+    });
+    this.commits.append(
+      h('section', {}, this.titleA, this.emptyA, this.listA.element),
+      h('section', {}, this.titleB, this.emptyB, this.listB.element),
+    );
     this.result.append(
-      h(
-        'div',
-        { className: 'compare-commits' },
-        h('section', {}, this.titleA, this.emptyA, this.listA.element),
-        h('section', {}, this.titleB, this.emptyB, this.listB.element),
-      ),
+      this.commits,
       h('div', { className: 'compare-mode' }, this.mode, this.note),
       this.files,
     );
@@ -55,9 +65,17 @@ export class CompareView {
     );
   }
 
-  setVisible(visible: boolean): void {
+  setVisible(visible: boolean, filesOnly: boolean): void {
     this.visible = visible;
+    this.filesOnly = filesOnly;
+    this.commits.hidden = filesOnly;
+    this.renderFiles();
     if (visible && this.stale) this.run();
+  }
+
+  clearSelection(): void {
+    this.listA.select(-1, false);
+    this.listB.select(-1, false);
   }
 
   setRefs(refs: Ref[]): void {
@@ -91,12 +109,10 @@ export class CompareView {
     this.emptyB.hidden = !(this.listB.element.hidden = !onlyB.length);
     this.listA.setItems(onlyA);
     this.listB.setItems(onlyB);
-    const mode = this.mode.value;
     this.mode.replaceChildren(
       h('option', { value: 'base', disabled: !mergeBase }, format(S.sinceBase, this.name(this.sideB))),
       h('option', { value: 'direct' }, S.direct),
     );
-    this.mode.value = mergeBase && mode !== 'direct' ? 'base' : 'direct';
     this.note.textContent = mergeBase ? format(S.commonAncestor, mergeBase.slice(0, 7)) : S.noMergeBase;
     this.renderFiles();
   }
@@ -116,10 +132,16 @@ export class CompareView {
     if (a && b) this.send({ type: 'compare', id: this.request, a: a.hash, b: b.hash });
   }
 
+  private chooseMode(): void {
+    this.modes[this.filesOnly ? 'filesOnly' : 'all'] = this.mode.value as Mode;
+    this.renderFiles();
+  }
+
   private renderFiles(): void {
     const { comparison } = this;
     if (!comparison) return;
-    const direct = this.mode.value === 'direct';
+    const direct = !comparison.mergeBase || this.modes[this.filesOnly ? 'filesOnly' : 'all'] === 'direct';
+    this.mode.value = direct ? 'direct' : 'base';
     const from = direct ? comparison.a : comparison.mergeBase!;
     const labels: [string, string] = [direct ? this.name(this.sideA) : from.slice(0, 7), this.name(this.sideB)];
     const open = ({ path, oldPath, status }: ChangedFile) =>
