@@ -7,11 +7,12 @@ interface Callbacks {
   /** Shows another commit, if the graph contains it. */
   openCommit(hash: string): void;
   hasCommit(hash: string): boolean;
+  close(): void;
 }
 
 /** Side pane with one commit: message, matches of the search, changed files. */
 export class DetailView {
-  readonly element = h('aside', { className: 'detail' }, h('p', { className: 'placeholder' }, S.selectCommit));
+  readonly element = h('aside', { className: 'detail', hidden: true });
   private readonly callbacks: Callbacks;
 
   constructor(callbacks: Callbacks) {
@@ -19,28 +20,39 @@ export class DetailView {
   }
 
   clear(): void {
-    this.element.replaceChildren(h('p', { className: 'placeholder' }, S.selectCommit));
+    this.element.hidden = true;
+    this.element.replaceChildren();
   }
 
   render(commit: Commit, detail: CommitDetail | undefined, hit: Hit | undefined, pattern: RegExp | undefined): void {
-    const { send, openCommit, hasCommit } = this.callbacks;
+    const { send, openCommit, hasCommit, close } = this.callbacks;
     const [, ...body] = (detail?.message ?? '').split('\n');
-    const mark = (text: string) => (hit?.kind === 'message' && pattern ? highlight(text, pattern) : [text]);
+    const mark = (text: string) => (hit?.kind === 'commit' && pattern ? highlight(text, pattern) : [text]);
     const { scrollTop } = this.element;
+    const person = (name: string, email: string | undefined) => `${name}${email ? ` <${email}>` : ''}`;
+    const entry = (label: string, ...content: (Node | string)[]) => [h('dt', {}, label), h('dd', {}, ...content)];
+    this.element.hidden = false;
     this.element.replaceChildren(
+      h('button', { type: 'button', className: 'icon close', title: S.close, ariaLabel: S.close, onclick: close }, '✕'),
       h('h2', {}, ...mark(commit.subject)),
-      h('p', { className: 'meta' }, `${commit.author}${detail ? ` <${detail.email}>` : ''}`, h('br'), dayAndTime(commit.date)),
-      h(
-        'p',
-        { className: 'meta' },
-        h('button', { type: 'button', className: 'link', title: S.copyHash, onclick: () => send({ type: 'copy', text: commit.hash }) }, `${commit.hash.slice(0, 10)} ⧉`),
-        commit.parents.length > 0 && ` · ${S.parents}: `,
-        ...commit.parents.flatMap((parent) => [
-          h('button', { type: 'button', className: 'link', disabled: !hasCommit(parent), onclick: () => openCommit(parent) }, parent.slice(0, 7)),
-          ' ',
-        ]),
-      ),
       ...(body.join('\n').trim() ? [h('pre', { className: 'message' }, ...mark(body.join('\n').trim()))] : []),
+      h(
+        'dl',
+        {},
+        ...entry(S.date, dayAndTime(commit.date)),
+        ...entry(S.author, person(commit.author, detail?.email)),
+        ...(detail ? entry(S.committer, person(detail.committer, detail.committerEmail), ...(detail.committerDate !== commit.date ? [h('br'), dayAndTime(detail.committerDate)] : [])) : []),
+        ...entry(S.commit, h('button', { type: 'button', className: 'link', title: S.copyHash, onclick: () => send({ type: 'copy', text: commit.hash }) }, `${commit.hash.slice(0, 10)} ⧉`)),
+        ...(commit.parents.length
+          ? entry(
+              S.parents,
+              ...commit.parents.flatMap((parent) => [
+                h('button', { type: 'button', className: 'link', disabled: !hasCommit(parent), onclick: () => openCommit(parent) }, parent.slice(0, 7)),
+                ' ',
+              ]),
+            )
+          : []),
+      ),
       ...(detail && hit?.files.length ? this.matches(detail, hit, pattern!) : []),
       ...(detail
         ? [

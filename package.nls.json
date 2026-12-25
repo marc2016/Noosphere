@@ -4,5 +4,7 @@
   "command.search": "Search Complete History",
   "command.searchSelection": "Search Selection in Git History",
   "command.compare": "Compare Two Branches",
+  "command.files": "Show Changed Files Between Two Branches",
+  "view.actions": "[Open Git Graph](command:noosphere.open)\n[Search Complete History](command:noosphere.searchHistory)\n[Compare Two Branches](command:noosphere.compareBranches)\n[Changed Files Between Branches](command:noosphere.changedFiles)",
   "config.maxGraphCommits": "Maximum number of commits shown in the graph. The history search always covers every commit."
 }

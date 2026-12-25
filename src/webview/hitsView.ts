@@ -48,8 +48,9 @@ export class HitsView {
     this.renderFilters();
   }
 
-  done(presence: Presence | null): void {
-    this.setStatus(this.hits.length ? '' : format(S.noHits, this.query));
+  done(presence: Presence | null, filtered: boolean): void {
+    const note = filtered ? S.filterActive : '';
+    this.setStatus(this.hits.length ? note : filtered ? `${S.noHitsShort}. ${note}` : format(S.noHits, this.query));
     if (!this.content || !this.hits.length) return;
     // Newest first, so the first match of a kind is its latest one.
     const removed = this.hits.find((hit) => hit.kind === 'removed');
@@ -142,8 +143,8 @@ export class HitsView {
         'div',
         { className: 'hit-title' },
         hitBadge(hit),
-        h('span', { className: 'subject' }, ...(hit.kind === 'message' ? highlight(commit.subject, this.pattern) : [commit.subject])),
-        h('span', { className: 'author' }, commit.author),
+        h('span', { className: 'subject' }, ...(hit.kind === 'commit' ? highlight(commit.subject, this.pattern) : [commit.subject])),
+        h('span', { className: 'author' }, ...(hit.kind === 'commit' ? highlight(commit.author, this.pattern) : [commit.author])),
         h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
       ),
       h(

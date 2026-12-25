@@ -23,7 +23,8 @@ export interface Ref {
 
 export interface SearchOptions {
   query: string;
-  scope: 'content' | 'message';
+  /** 'commit' looks at the message, the author and the commit id. */
+  scope: 'content' | 'commit';
   matchCase: boolean;
   wholeWord: boolean;
 }
@@ -48,7 +49,7 @@ export interface HitFile {
   lines: HitLine[];
 }
 
-export type HitKind = 'added' | 'removed' | 'moved' | 'message';
+export type HitKind = 'added' | 'removed' | 'moved' | 'commit';
 
 export interface Hit {
   commit: Commit;
@@ -78,6 +79,10 @@ export interface CommitDetail {
   hash: string;
   message: string;
   email: string;
+  committer: string;
+  committerEmail: string;
+  /** Seconds since the epoch. */
+  committerDate: number;
   /** The tree the files were compared with. */
   base: string;
   files: ChangedFile[];
@@ -101,11 +106,11 @@ export interface Repo {
   name: string;
 }
 
-export type View = 'graph' | 'hits' | 'compare';
+export type View = 'graph' | 'hits' | 'compare' | 'files';
 
 export type ToWebview =
   | { type: 'repos'; repos: Repo[]; current: string | null }
-  | { type: 'graphStart'; root: string; refs: Ref[]; shallow: boolean }
+  | { type: 'graphStart'; root: string; refs: Ref[]; filter: string[]; shallow: boolean }
   | { type: 'commits'; commits: Commit[] }
   | { type: 'graphDone'; truncated: boolean }
   | { type: 'show'; view: View; search?: string }
@@ -119,6 +124,8 @@ export type FromWebview =
   | { type: 'ready' }
   | { type: 'selectRepo'; root: string }
   | { type: 'refresh' }
+  /** Ids of the branches to show and search. Empty for everything. */
+  | { type: 'filter'; refs: string[] }
   | { type: 'search'; id: number; options: SearchOptions }
   | { type: 'cancelSearch' }
   | { type: 'detail'; hash: string }

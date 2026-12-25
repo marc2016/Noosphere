@@ -2,7 +2,7 @@
   "name": "noosphere",
   "displayName": "Noosphere",
   "description": "%description%",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "marc2016",
   "private": true,
   "repository": { "type": "git", "url": "https://github.com/marc2016/Noosphere.git" },
@@ -22,7 +22,8 @@
       { "command": "noosphere.open", "category": "Noosphere", "title": "%command.open%", "icon": "$(git-merge)" },
       { "command": "noosphere.searchHistory", "category": "Noosphere", "title": "%command.search%", "icon": "$(search)" },
       { "command": "noosphere.searchSelection", "category": "Noosphere", "title": "%command.searchSelection%" },
-      { "command": "noosphere.compareBranches", "category": "Noosphere", "title": "%command.compare%", "icon": "$(git-compare)" }
+      { "command": "noosphere.compareBranches", "category": "Noosphere", "title": "%command.compare%", "icon": "$(git-compare)" },
+      { "command": "noosphere.changedFiles", "category": "Noosphere", "title": "%command.files%", "icon": "$(files)" }
     ],
     "menus": {
       "scm/title": [
@@ -35,6 +36,14 @@
         { "command": "noosphere.searchSelection", "when": "editorHasSelection" }
       ]
     },
+    "views": {
+      "scm": [
+        { "id": "noosphere.actions", "name": "Noosphere", "icon": "media/icon.svg", "when": "gitOpenRepositoryCount != 0" }
+      ]
+    },
+    "viewsWelcome": [
+      { "view": "noosphere.actions", "contents": "%view.actions%" }
+    ],
     "configuration": {
       "title": "Noosphere",
       "properties": {

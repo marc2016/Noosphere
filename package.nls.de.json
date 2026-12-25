@@ -4,5 +4,7 @@
   "command.search": "Komplette Historie durchsuchen",
   "command.searchSelection": "Auswahl in der Git-Historie suchen",
   "command.compare": "Zwei Branches vergleichen",
+  "command.files": "Geänderte Dateien zwischen zwei Branches anzeigen",
+  "view.actions": "[Git-Graph öffnen](command:noosphere.open)\n[Komplette Historie durchsuchen](command:noosphere.searchHistory)\n[Zwei Branches vergleichen](command:noosphere.compareBranches)\n[Geänderte Dateien zwischen Branches](command:noosphere.changedFiles)",
   "config.maxGraphCommits": "Maximale Anzahl an Commits im Graph. Die Suche berücksichtigt immer alle Commits."
 }

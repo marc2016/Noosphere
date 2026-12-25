@@ -25,7 +25,7 @@ export function recordReader(size: number, onRecord: (fields: string[]) => void)
   });
 }
 
-export async function loadCommits(git: Git, limit: number, onBatch: (commits: Commit[]) => void, signal?: AbortSignal): Promise<{ truncated: boolean }> {
+export async function loadCommits(git: Git, limit: number, onBatch: (commits: Commit[]) => void, signal?: AbortSignal, revisions: string[] = ALL_REFS): Promise<{ truncated: boolean }> {
   let count = 0;
   let batch: Commit[] = [];
   const reader = recordReader(COMMIT_FIELDS, (fields) => {
@@ -36,7 +36,7 @@ export async function loadCommits(git: Git, limit: number, onBatch: (commits: Co
     batch = [];
   };
   await git.stream(
-    ['log', ...ALL_REFS, '--date-order', '-z', `--max-count=${limit + 1}`, `--format=${COMMIT_FORMAT}`],
+    ['log', ...revisions, '--date-order', '-z', `--max-count=${limit + 1}`, `--format=${COMMIT_FORMAT}`],
     (text) => {
       reader.write(text);
       if (batch.length >= 1000) flush();
@@ -106,10 +106,11 @@ export function parseChangedFiles(statuses: string, stats: string): ChangedFile[
 
 /** Message and changed files of a commit. Merges are compared with their first parent. */
 export async function loadDetail(git: Git, hash: string): Promise<CommitDetail> {
-  const info = await git.run(['show', '-s', '--format=%P%x00%ae%x00%B', '--end-of-options', hash]);
-  const [parents = '', email = '', message = ''] = info.split('\0');
+  const info = await git.run(['show', '-s', '--format=%P%x00%ae%x00%cn%x00%ce%x00%ct%x00%B', '--end-of-options', hash]);
+  const [parents = '', email = '', committer = '', committerEmail = '', committerDate = '0', message = ''] = info.split('\0');
   const base = parents.split(' ')[0] || (await emptyTree(git));
-  return { hash, email, message: message.trimEnd(), base, files: await diffFiles(git, base, hash) };
+  const files = await diffFiles(git, base, hash);
+  return { hash, email, committer, committerEmail, committerDate: Number(committerDate), message: message.trimEnd(), base, files };
 }
 
 /** The empty tree's id depends on the repository's hash algorithm. */

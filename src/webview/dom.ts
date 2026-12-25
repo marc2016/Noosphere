@@ -21,6 +21,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props<K>
 
 const dayFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
 const timeFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'full', timeStyle: 'short' });
+const minuteFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' });
+export const minute = (seconds: number) => minuteFormat.format(seconds * 1000);
 export const day = (seconds: number) => dayFormat.format(seconds * 1000);
 export const dayAndTime = (seconds: number) => timeFormat.format(seconds * 1000);
 
