@@ -1,0 +1,56 @@
+name: Release
+# Publishes the version in package.json as a GitHub release with the installable package.
+# Does nothing while that version already has a release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Look for a release of this version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version package.json)
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -qxF "v$version" <<< "$tags"; then
+            echo "Version $version is already released. Raise the version in package.json for a new release." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "new=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.version.outputs.new
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check, test and package
+        if: steps.version.outputs.new
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run package
+      - name: Publish the release
+        if: steps.version.outputs.new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.new }}
+        run: |
+          mv noosphere.vsix "noosphere-$VERSION.vsix"
+          url=$(gh release create "v$VERSION" "noosphere-$VERSION.vsix" \
+            --target "$GITHUB_SHA" --title "Noosphere $VERSION" --generate-notes)
+          echo "Released: $url" >> "$GITHUB_STEP_SUMMARY"

@@ -107,6 +107,22 @@ a person sees is translated in the same pull request:
 
 Before pushing, run what CI runs: `npm run check`, `npm test` and `npm run package`.
 
+## Releases
+
+The workflow [`Release`](.github/workflows/release.yml) runs on every push to `main`. If
+the version in `package.json` has no GitHub release yet, it checks and tests the code and
+publishes the release `v<version>` with `noosphere-<version>.vsix` attached. The notes
+list the merged pull requests. If the version is already released, it does nothing.
+
+To release, raise the version in the pull request, which updates `package.json` and
+`package-lock.json`:
+
+```bash
+npm version <patch|minor|major> --no-git-tag-version
+```
+
+Do not create the tag by hand; the workflow does it.
+
 ## Issues and OpenSpec
 
 Every task is done as an OpenSpec change in [`openspec/`](openspec/), and every change

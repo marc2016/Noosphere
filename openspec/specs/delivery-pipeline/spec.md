@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines what CI checks before a change of Noosphere is merged.
+Defines what CI checks before a change of Noosphere is merged, and how a version is released.
 
 ## Requirements
 
@@ -46,3 +46,18 @@ For a pull request, CI SHALL check that each change the pull request moves into 
 #### Scenario: Change still in progress
 - **WHEN** a pull request adds or edits an active change without archiving it
 - **THEN** the OpenSpec check does not require `Closes #<n>` in the description
+
+### Requirement: Releases with the installable package
+When a push to `main` contains a version in `package.json` that has no GitHub release yet, the pipeline SHALL check the types, run the tests, and publish a release tagged `v<version>` with `noosphere-<version>.vsix` attached. It SHALL publish nothing when one of these steps fails. It can also be started by hand on `main`.
+
+#### Scenario: New version
+- **WHEN** a pull request that raises the version to 0.3.0 is merged into `main`
+- **THEN** the release `v0.3.0` appears with `noosphere-0.3.0.vsix` to download
+
+#### Scenario: Version already released
+- **WHEN** a push to `main` does not change the version and that version has a release
+- **THEN** no release is published or changed, and the run says that the version is already released
+
+#### Scenario: Failing test
+- **WHEN** a new version reaches `main` and a test fails
+- **THEN** no release is published
