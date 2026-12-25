@@ -29,6 +29,8 @@ A commit is listed when it changed how often the word occurs in a file. Commits 
 
 ## Development
 
+What is planned or being worked on is kept in [GitHub Issues](https://github.com/marc2016/Noosphere/issues). Every task is done as an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change linked to its issue; [`openspec/specs/`](openspec/specs/) describes what Noosphere does today. [`AGENTS.md`](AGENTS.md) explains how the two fit together.
+
 Requires Node.js 22.18 or newer and Git 2.31 or newer.
 
 ```sh
