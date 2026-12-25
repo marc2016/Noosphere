@@ -1,0 +1,38 @@
+name: Bug
+description: Something that does not work as it should.
+labels: ['bug', 'status: open']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        After filing, add the area label you choose below.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - 'area: graph (the commit graph and the commit details)'
+        - 'area: search (the search over the complete history)'
+        - 'area: compare (the comparison between two branches or tags)'
+        - 'area: around (everything around the views: commands, settings, look, languages)'
+        - 'area: release (CI, packaging, publishing, process)'
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version of Noosphere shown under Extensions, and the version of VS Code.
+  - type: input
+    id: change
+    attributes:
+      label: OpenSpec change
+      description: Leave empty for now. Whoever starts the fix names the change.
+      placeholder: openspec/changes/<name>

@@ -18,3 +18,9 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run package
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck scripts/*.sh .claude/hooks/*.sh
+      - run: scripts/sync-issue-status.test.sh

@@ -1,0 +1,30 @@
+## Purpose
+
+Defines how two branches or tags are compared, by their commits and by their files.
+
+## ADDED Requirements
+
+### Requirement: Choose two sides
+The user SHALL be able to choose any two branches, remote branches or tags, or a detached HEAD, and to swap them. At first, `main` or `master` SHALL be compared with the checked-out branch, or, when that is itself checked out, with another branch, as far as these exist.
+
+#### Scenario: Feature branch checked out
+- **WHEN** a branch other than `main` is checked out and the user opens the comparison
+- **THEN** `main` is compared with the checked-out branch
+
+### Requirement: Commits of one side only
+The comparison SHALL list, for each side, the commits that the other side does not have, and their number.
+
+#### Scenario: Diverged branches
+- **WHEN** each of two branches has a commit that the other lacks
+- **THEN** each commit is listed under its own branch
+
+### Requirement: Differing files
+The comparison SHALL list the files that changed on the second side since the common ancestor, or, on request, the files in which the two sides differ directly. Without a common ancestor, only the direct difference SHALL be offered, and the comparison SHALL say so. Selecting a file SHALL open its difference in VS Code's diff editor.
+
+#### Scenario: Change on the first side only
+- **WHEN** a file changed only on the first side since the common ancestor
+- **THEN** it is listed in the direct difference, but not in the changes since the common ancestor
+
+#### Scenario: Unrelated histories
+- **WHEN** the two sides have no common ancestor
+- **THEN** the comparison shows the direct difference and says that there is no common ancestor
