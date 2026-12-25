@@ -8,6 +8,14 @@ A VS Code extension for exploring the history of a Git repository.
 
 Clicking a commit opens a panel on the right with its message, date, author, committer and changed files. Clicking a file or a matching line opens VS Code's diff editor.
 
+## Installation
+
+Download `noosphere-<version>.vsix` from the [latest release](https://github.com/marc2016/Noosphere/releases/latest). In VS Code, run `Extensions: Install from VSIX...` and choose the file, or use the command line:
+
+```sh
+code --install-extension noosphere-<version>.vsix
+```
+
 ## Usage
 
 Open it from the "Noosphere" section or the title bar of the Source Control view, from the status bar, or with these commands:
@@ -42,4 +50,4 @@ npm run build     # bundle into dist/, then press F5 in VS Code
 npm run package   # noosphere.vsix
 ```
 
-Install the package with `code --install-extension noosphere.vsix`.
+Install the package you built with `code --install-extension noosphere.vsix`.
