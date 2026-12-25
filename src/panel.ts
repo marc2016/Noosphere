@@ -1,0 +1,229 @@
+import { randomBytes } from 'node:crypto';
+import { basename } from 'node:path';
+import * as vscode from 'vscode';
+import { fileUri } from './content.ts';
+import type { Git } from './git.ts';
+import { compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
+import type { Repositories } from './repositories.ts';
+import { findPresence, searchHistory } from './search.ts';
+import { webviewStrings } from './strings.ts';
+import type { FromWebview, Hit, Ref, SearchOptions, ToWebview, View } from './types.ts';
+
+const REFRESH_DELAY = 500;
+const HIT_INTERVAL = 100;
+
+export interface ShowRequest {
+  view: View;
+  search?: string;
+  root?: string;
+}
+
+/** The Noosphere editor tab. */
+export class Panel implements vscode.Disposable {
+  private readonly panel: vscode.WebviewPanel;
+  private readonly repositories: Repositories;
+  private readonly subscriptions: vscode.Disposable[] = [];
+  private root: string | undefined;
+  private ready = false;
+  private pendingShow: ShowRequest | undefined;
+  private graphRun: AbortController | undefined;
+  private searchRun: AbortController | undefined;
+  private refreshTimer: NodeJS.Timeout | undefined;
+  /** State of all refs when the graph was loaded. */
+  private loadedRefs = '';
+
+  constructor(extensionUri: vscode.Uri, repositories: Repositories, onDispose: () => void) {
+    this.repositories = repositories;
+    const dist = vscode.Uri.joinPath(extensionUri, 'dist');
+    this.panel = vscode.window.createWebviewPanel('noosphere', 'Noosphere', vscode.ViewColumn.Active, {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      localResourceRoots: [dist],
+    });
+    this.panel.iconPath = vscode.Uri.joinPath(extensionUri, 'media', 'icon.svg');
+    this.panel.webview.html = html(this.panel.webview, dist);
+    this.subscriptions.push(
+      this.panel.webview.onDidReceiveMessage((message: FromWebview) => {
+        this.handle(message).catch((error) => this.reportError(error));
+      }),
+      this.panel.onDidDispose(() => {
+        this.dispose();
+        onDispose();
+      }),
+      repositories.onDidChange(() => this.sendRepos()),
+      repositories.onDidActivity((root) => {
+        if (root === this.root) this.scheduleRefresh();
+      }),
+    );
+  }
+
+  show(request: ShowRequest): void {
+    this.panel.reveal();
+    if (!this.ready) {
+      this.pendingShow = request;
+      return;
+    }
+    if (request.root && request.root !== this.root) this.selectRepo(request.root);
+    this.post({ type: 'show', view: request.view, ...(request.search !== undefined && { search: request.search }) });
+  }
+
+  private post(message: ToWebview): void {
+    void this.panel.webview.postMessage(message);
+  }
+
+  private reportError(error: unknown): void {
+    if (isAbort(error)) return;
+    this.post({ type: 'error', message: messageOf(error) });
+  }
+
+  private get git(): Git {
+    if (!this.root) throw new Error(vscode.l10n.t('No Git repository is open.'));
+    return this.repositories.git(this.root);
+  }
+
+  private async handle(message: FromWebview): Promise<void> {
+    switch (message.type) {
+      case 'ready': {
+        this.ready = true;
+        const request = this.pendingShow;
+        this.pendingShow = undefined;
+        this.root = request?.root;
+        this.sendRepos(true);
+        if (request) this.show(request);
+        return;
+      }
+      case 'selectRepo':
+        return this.selectRepo(message.root);
+      case 'refresh':
+        return this.loadGraph();
+      case 'search':
+        return this.search(message.id, message.options);
+      case 'cancelSearch':
+        this.searchRun?.abort();
+        return;
+      case 'detail':
+        this.post({ type: 'detail', detail: await loadDetail(this.git, message.hash) });
+        return;
+      case 'compare':
+        try {
+          this.post({ type: 'comparison', id: message.id, comparison: await compare(this.git, message.a, message.b) });
+        } catch (error) {
+          this.post({ type: 'comparison', id: message.id, error: messageOf(error) });
+        }
+        return;
+      case 'openDiff':
+        return this.openDiff(message);
+      case 'copy':
+        await vscode.env.clipboard.writeText(message.text);
+        return;
+    }
+  }
+
+  private sendRepos(reload = false): void {
+    if (!this.ready) return;
+    const repos = this.repositories.list();
+    const current = repos.find((repo) => repo.root === this.root) ?? repos[0];
+    this.post({ type: 'repos', repos, current: current?.root ?? null });
+    if (current && (reload || current.root !== this.root)) this.selectRepo(current.root);
+    else this.root = current?.root;
+  }
+
+  private selectRepo(root: string): void {
+    this.searchRun?.abort();
+    this.root = root;
+    this.post({ type: 'repos', repos: this.repositories.list(), current: root });
+    this.loadGraph().catch((error) => this.reportError(error));
+  }
+
+  private async loadGraph(): Promise<void> {
+    this.graphRun?.abort();
+    const run = (this.graphRun = new AbortController());
+    const { git } = this;
+    const [refs, shallow] = await Promise.all([loadRefs(git), isShallow(git)]);
+    if (run.signal.aborted) return;
+    this.loadedRefs = fingerprint(refs);
+    this.post({ type: 'graphStart', root: git.root, refs, shallow });
+    const limit = vscode.workspace.getConfiguration('noosphere').get('maxGraphCommits', 50_000);
+    const { truncated } = await loadCommits(git, limit, (commits) => this.post({ type: 'commits', commits }), run.signal);
+    if (!run.signal.aborted) this.post({ type: 'graphDone', truncated });
+  }
+
+  /** VS Code reports every edit, so the graph is only reloaded when a ref moved. */
+  private scheduleRefresh(): void {
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(async () => {
+      try {
+        if (this.ready && fingerprint(await loadRefs(this.git)) !== this.loadedRefs) await this.loadGraph();
+      } catch (error) {
+        this.reportError(error);
+      }
+    }, REFRESH_DELAY);
+  }
+
+  private async search(id: number, options: SearchOptions): Promise<void> {
+    this.searchRun?.abort();
+    const run = (this.searchRun = new AbortController());
+    let hits: Hit[] = [];
+    const flush = () => {
+      if (hits.length && !run.signal.aborted) this.post({ type: 'hits', id, hits });
+      hits = [];
+    };
+    const timer = setInterval(flush, HIT_INTERVAL);
+    try {
+      const { git } = this;
+      const [presence] = await Promise.all([
+        options.scope === 'content' ? findPresence(git, options, run.signal) : null,
+        searchHistory(git, options, (hit) => hits.push(hit), run.signal),
+      ]);
+      flush();
+      this.post({ type: 'searchDone', id, presence });
+    } catch (error) {
+      // After a cancelled search the webview has already moved on.
+      if (!isAbort(error)) this.post({ type: 'searchDone', id, presence: null, error: messageOf(error) });
+    } finally {
+      clearInterval(timer);
+      run.abort();
+    }
+  }
+
+  private async openDiff({ from, to, path, oldPath, status, line, labels }: Extract<FromWebview, { type: 'openDiff' }>): Promise<void> {
+    const { root } = this.git;
+    const left = fileUri(root, oldPath ?? path, status === 'A' ? null : from);
+    const right = fileUri(root, path, status === 'D' ? null : to);
+    const title = `${basename(path)} (${(labels ?? [from.slice(0, 7), to.slice(0, 7)]).join(' ↔ ')})`;
+    const options: vscode.TextDocumentShowOptions = { preview: true };
+    if (line) options.selection = new vscode.Range(line - 1, 0, line - 1, 0);
+    await vscode.commands.executeCommand('vscode.diff', left, right, title, options);
+  }
+
+  dispose(): void {
+    clearTimeout(this.refreshTimer);
+    this.graphRun?.abort();
+    this.searchRun?.abort();
+    vscode.Disposable.from(...this.subscriptions).dispose();
+  }
+}
+
+const fingerprint = (refs: Ref[]) => JSON.stringify(refs);
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError';
+
+function html(webview: vscode.Webview, dist: vscode.Uri): string {
+  const nonce = randomBytes(16).toString('base64');
+  const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(dist, name)).toString();
+  const strings = JSON.stringify(webviewStrings()).replace(/</g, '\\u003c');
+  return `<!DOCTYPE html>
+<html lang="${vscode.env.language}">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="${asset('webview.css')}">
+  <title>Noosphere</title>
+</head>
+<body>
+  <script type="application/json" id="strings">${strings}</script>
+  <script nonce="${nonce}" src="${asset('webview.js')}"></script>
+</body>
+</html>`;
+}

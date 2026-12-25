@@ -1,0 +1,40 @@
+import * as vscode from 'vscode';
+import { CommitContentProvider, SCHEME } from './content.ts';
+import { Panel, type ShowRequest } from './panel.ts';
+import { Repositories } from './repositories.ts';
+
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  const repositories = await Repositories.create();
+  let panel: Panel | undefined;
+
+  const show = (request: ShowRequest) => {
+    panel ??= new Panel(context.extensionUri, repositories, () => (panel = undefined));
+    panel.show(request);
+  };
+
+  const status = vscode.window.createStatusBarItem('noosphere.open', vscode.StatusBarAlignment.Left, 0);
+  status.name = 'Noosphere';
+  status.text = '$(git-merge) Noosphere';
+  status.tooltip = vscode.l10n.t('Open Git graph and history search');
+  status.command = 'noosphere.open';
+  const updateStatus = () => (repositories.list().length ? status.show() : status.hide());
+  updateStatus();
+
+  context.subscriptions.push(
+    repositories,
+    status,
+    repositories.onDidChange(updateStatus),
+    vscode.workspace.registerTextDocumentContentProvider(SCHEME, new CommitContentProvider((root) => repositories.git(root))),
+    vscode.commands.registerCommand('noosphere.open', () => show({ view: 'graph' })),
+    vscode.commands.registerCommand('noosphere.searchHistory', () => show({ view: 'hits' })),
+    vscode.commands.registerCommand('noosphere.compareBranches', () => show({ view: 'compare' })),
+    vscode.commands.registerCommand('noosphere.searchSelection', () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      // The search works line by line, so only the first line can match.
+      const search = editor.document.getText(editor.selection).trim().split(/\r?\n/)[0];
+      if (search) show({ view: 'hits', search, root: repositories.rootOf(editor.document.uri) });
+    }),
+    { dispose: () => panel?.dispose() },
+  );
+}

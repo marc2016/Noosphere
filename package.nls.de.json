@@ -1,0 +1,8 @@
+{
+  "description": "Git-Graph, Wortsuche über die komplette Historie und Vergleich zwischen Branches.",
+  "command.open": "Git-Graph öffnen",
+  "command.search": "Komplette Historie durchsuchen",
+  "command.searchSelection": "Auswahl in der Git-Historie suchen",
+  "command.compare": "Zwei Branches vergleichen",
+  "config.maxGraphCommits": "Maximale Anzahl an Commits im Graph. Die Suche berücksichtigt immer alle Commits."
+}

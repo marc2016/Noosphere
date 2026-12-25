@@ -1,0 +1,8 @@
+**
+!package.json
+!package.nls*.json
+!README.md
+!l10n/**
+!dist/*.js
+!dist/*.css
+!media/**

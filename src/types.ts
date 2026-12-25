@@ -1,0 +1,127 @@
+/** Data and messages shared by the extension host and the webview. */
+
+export interface Commit {
+  hash: string;
+  parents: string[];
+  author: string;
+  /** Author date, seconds since the epoch. */
+  date: number;
+  subject: string;
+}
+
+export type RefKind = 'head' | 'branch' | 'remote' | 'tag';
+
+export interface Ref {
+  kind: RefKind;
+  /** Full name, e.g. refs/heads/main, or HEAD when detached. */
+  id: string;
+  name: string;
+  hash: string;
+  /** True for the checked-out branch (or a detached HEAD). */
+  current: boolean;
+}
+
+export interface SearchOptions {
+  query: string;
+  scope: 'content' | 'message';
+  matchCase: boolean;
+  wholeWord: boolean;
+}
+
+export interface HitLine {
+  sign: '+' | '-';
+  /** Line number in the new file for '+', in the old file for '-'. */
+  line: number;
+  /** Where to jump to in the new file. */
+  target: number;
+  text: string;
+}
+
+export interface HitFile {
+  path: string;
+  oldPath?: string;
+  /** How many occurrences this commit added to / removed from the file. */
+  added: number;
+  removed: number;
+  /** Git treats the file as binary, so occurrences cannot be counted. */
+  binary?: 'added' | 'removed' | 'changed';
+  lines: HitLine[];
+}
+
+export type HitKind = 'added' | 'removed' | 'moved' | 'message';
+
+export interface Hit {
+  commit: Commit;
+  kind: HitKind;
+  added: number;
+  removed: number;
+  files: HitFile[];
+}
+
+/** Where the word stands in the checked-out commit. */
+export interface Presence {
+  files: number;
+  lines: number;
+}
+
+export interface ChangedFile {
+  /** Git status letter: A, M, D, R, C, T. */
+  status: string;
+  path: string;
+  oldPath?: string;
+  /** null for binary files. */
+  added: number | null;
+  removed: number | null;
+}
+
+export interface CommitDetail {
+  hash: string;
+  message: string;
+  email: string;
+  /** The tree the files were compared with. */
+  base: string;
+  files: ChangedFile[];
+}
+
+export interface Comparison {
+  /** Commit ids of the two sides. */
+  a: string;
+  b: string;
+  mergeBase: string | null;
+  onlyA: Commit[];
+  onlyB: Commit[];
+  /** Changes on b since the common ancestor. Empty without one. */
+  filesSinceBase: ChangedFile[];
+  /** Direct difference between the two tips. */
+  filesDirect: ChangedFile[];
+}
+
+export interface Repo {
+  root: string;
+  name: string;
+}
+
+export type View = 'graph' | 'hits' | 'compare';
+
+export type ToWebview =
+  | { type: 'repos'; repos: Repo[]; current: string | null }
+  | { type: 'graphStart'; root: string; refs: Ref[]; shallow: boolean }
+  | { type: 'commits'; commits: Commit[] }
+  | { type: 'graphDone'; truncated: boolean }
+  | { type: 'show'; view: View; search?: string }
+  | { type: 'hits'; id: number; hits: Hit[] }
+  | { type: 'searchDone'; id: number; presence: Presence | null; error?: string }
+  | { type: 'detail'; detail: CommitDetail }
+  | { type: 'comparison'; id: number; comparison?: Comparison; error?: string }
+  | { type: 'error'; message: string };
+
+export type FromWebview =
+  | { type: 'ready' }
+  | { type: 'selectRepo'; root: string }
+  | { type: 'refresh' }
+  | { type: 'search'; id: number; options: SearchOptions }
+  | { type: 'cancelSearch' }
+  | { type: 'detail'; hash: string }
+  | { type: 'compare'; id: number; a: string; b: string }
+  | { type: 'openDiff'; from: string; to: string; path: string; oldPath?: string; status: string; line?: number; labels?: [string, string] }
+  | { type: 'copy'; text: string };

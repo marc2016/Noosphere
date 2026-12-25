@@ -1,0 +1,65 @@
+{
+  "name": "noosphere",
+  "displayName": "Noosphere",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "marc2016",
+  "private": true,
+  "repository": { "type": "git", "url": "https://github.com/marc2016/Noosphere.git" },
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["SCM Providers", "Visualization"],
+  "keywords": ["git", "graph", "history", "search", "pickaxe"],
+  "main": "./dist/extension.js",
+  "l10n": "./l10n",
+  "activationEvents": ["onStartupFinished"],
+  "extensionDependencies": ["vscode.git"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      { "command": "noosphere.open", "category": "Noosphere", "title": "%command.open%", "icon": "$(git-merge)" },
+      { "command": "noosphere.searchHistory", "category": "Noosphere", "title": "%command.search%", "icon": "$(search)" },
+      { "command": "noosphere.searchSelection", "category": "Noosphere", "title": "%command.searchSelection%" },
+      { "command": "noosphere.compareBranches", "category": "Noosphere", "title": "%command.compare%", "icon": "$(git-compare)" }
+    ],
+    "menus": {
+      "scm/title": [
+        { "command": "noosphere.open", "when": "scmProvider == git", "group": "navigation" }
+      ],
+      "editor/context": [
+        { "command": "noosphere.searchSelection", "when": "editorHasSelection", "group": "navigation@99" }
+      ],
+      "commandPalette": [
+        { "command": "noosphere.searchSelection", "when": "editorHasSelection" }
+      ]
+    },
+    "configuration": {
+      "title": "Noosphere",
+      "properties": {
+        "noosphere.maxGraphCommits": {
+          "type": "integer",
+          "default": 50000,
+          "minimum": 100,
+          "description": "%config.maxGraphCommits%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"test/*.test.ts\"",
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "vscode:prepublish": "node esbuild.mjs --production",
+    "package": "vsce package --no-dependencies --skip-license --out noosphere.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

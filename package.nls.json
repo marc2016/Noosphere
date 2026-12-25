@@ -1,0 +1,8 @@
+{
+  "description": "Git commit graph, word search over the complete history, and branch comparison.",
+  "command.open": "Open Git Graph",
+  "command.search": "Search Complete History",
+  "command.searchSelection": "Search Selection in Git History",
+  "command.compare": "Compare Two Branches",
+  "config.maxGraphCommits": "Maximum number of commits shown in the graph. The history search always covers every commit."
+}

@@ -1,0 +1,153 @@
+import type { ChangedFile, Commit, Comparison, FromWebview, Ref, RefKind } from '../types.ts';
+import { S, day, dayAndTime, format, h } from './dom.ts';
+import { fileList } from './files.ts';
+import { VirtualList } from './list.ts';
+
+/** Commits and files in which two branches or tags differ. */
+export class CompareView {
+  readonly element: HTMLElement;
+  private readonly send: (message: FromWebview) => void;
+  private readonly sideA = h('select', { ariaLabel: S.base, onchange: () => this.run() });
+  private readonly sideB = h('select', { ariaLabel: S.compareWith, onchange: () => this.run() });
+  private readonly status = h('p', { className: 'placeholder', role: 'status' });
+  private readonly result = h('div', { className: 'compare-result', hidden: true });
+  private readonly listA: VirtualList<Commit>;
+  private readonly listB: VirtualList<Commit>;
+  private readonly titleA = h('h3');
+  private readonly titleB = h('h3');
+  private readonly emptyA = h('p', { className: 'placeholder' }, S.noneOnlyIn);
+  private readonly emptyB = h('p', { className: 'placeholder' }, S.noneOnlyIn);
+  private readonly mode = h('select', { ariaLabel: S.filesView, onchange: () => this.renderFiles() });
+  private readonly note = h('p', { className: 'meta' });
+  private readonly files = h('div', { className: 'compare-files' });
+  private refs = new Map<string, Ref>();
+  private comparison: Comparison | undefined;
+  private request = 0;
+  private stale = true;
+  private visible = false;
+
+  constructor(send: (message: FromWebview) => void, onSelect: (commit: Commit) => void) {
+    this.send = send;
+    const list = () => new VirtualList(S.compare, 24, commitRow, onSelect);
+    this.listA = list();
+    this.listB = list();
+    this.result.append(
+      h(
+        'div',
+        { className: 'compare-commits' },
+        h('section', {}, this.titleA, this.emptyA, this.listA.element),
+        h('section', {}, this.titleB, this.emptyB, this.listB.element),
+      ),
+      h('div', { className: 'compare-mode' }, this.mode, this.note),
+      this.files,
+    );
+    const swap = h('button', { type: 'button', className: 'icon', title: S.swap, ariaLabel: S.swap }, '⇄');
+    swap.addEventListener('click', () => {
+      [this.sideA.value, this.sideB.value] = [this.sideB.value, this.sideA.value];
+      this.run();
+    });
+    this.element = h(
+      'div',
+      { className: 'view' },
+      h('div', { className: 'compare-bar' }, h('label', {}, S.base, this.sideA), swap, h('label', {}, S.compareWith, this.sideB)),
+      this.status,
+      this.result,
+    );
+  }
+
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    if (visible && this.stale) this.run();
+  }
+
+  setRefs(refs: Ref[]): void {
+    const before = [this.sideA.value, this.sideB.value];
+    this.refs = new Map(refs.map((ref) => [ref.id, ref]));
+    const { a, b } = defaults(refs);
+    [this.sideA, this.sideB].forEach((select, i) => {
+      select.replaceChildren(
+        group(S.branches, refs, ['head', 'branch']),
+        group(S.remotes, refs, ['remote']),
+        group(S.tags, refs, ['tag']),
+      );
+      const wanted = this.refs.has(before[i]!) ? before[i] : i ? b : a;
+      if (wanted) select.value = wanted;
+    });
+    this.stale = true;
+    if (this.visible) this.run();
+  }
+
+  show(id: number, comparison: Comparison | undefined, error: string | undefined): void {
+    if (id !== this.request) return;
+    this.comparison = comparison;
+    this.status.textContent = error ?? '';
+    this.status.hidden = !error;
+    this.result.hidden = !comparison;
+    if (!comparison) return;
+    const { onlyA, onlyB, mergeBase } = comparison;
+    this.titleA.textContent = format(S.onlyIn, this.name(this.sideA), onlyA.length);
+    this.titleB.textContent = format(S.onlyIn, this.name(this.sideB), onlyB.length);
+    this.emptyA.hidden = !(this.listA.element.hidden = !onlyA.length);
+    this.emptyB.hidden = !(this.listB.element.hidden = !onlyB.length);
+    this.listA.setItems(onlyA);
+    this.listB.setItems(onlyB);
+    const mode = this.mode.value;
+    this.mode.replaceChildren(
+      h('option', { value: 'base', disabled: !mergeBase }, format(S.sinceBase, this.name(this.sideB))),
+      h('option', { value: 'direct' }, S.direct),
+    );
+    this.mode.value = mergeBase && mode !== 'direct' ? 'base' : 'direct';
+    this.note.textContent = mergeBase ? format(S.commonAncestor, mergeBase.slice(0, 7)) : S.noMergeBase;
+    this.renderFiles();
+  }
+
+  private name(select: HTMLSelectElement): string {
+    return this.refs.get(select.value)?.name ?? '';
+  }
+
+  private run(): void {
+    const a = this.refs.get(this.sideA.value);
+    const b = this.refs.get(this.sideB.value);
+    this.stale = false;
+    this.request++;
+    this.result.hidden = true;
+    this.status.hidden = false;
+    this.status.textContent = a && b ? S.loading : S.noCommits;
+    if (a && b) this.send({ type: 'compare', id: this.request, a: a.hash, b: b.hash });
+  }
+
+  private renderFiles(): void {
+    const { comparison } = this;
+    if (!comparison) return;
+    const direct = this.mode.value === 'direct';
+    const from = direct ? comparison.a : comparison.mergeBase!;
+    const labels: [string, string] = [direct ? this.name(this.sideA) : from.slice(0, 7), this.name(this.sideB)];
+    const open = ({ path, oldPath, status }: ChangedFile) =>
+      this.send({ type: 'openDiff', from, to: comparison.b, path, status, labels, ...(oldPath && { oldPath }) });
+    this.files.replaceChildren(fileList(direct ? comparison.filesDirect : comparison.filesSinceBase, open));
+  }
+}
+
+/** The main branch as base, against the checked-out or else the first other branch. */
+function defaults(refs: Ref[]): { a?: string; b?: string } {
+  const current = refs.find((ref) => ref.current) ?? refs[0];
+  const others = refs.filter((ref) => ref !== current && ref.kind !== 'tag');
+  const isMain = (ref: Ref | undefined) => !!ref && /^(.+\/)?(main|master)$/.test(ref.name);
+  if (isMain(current)) return { a: current?.id, b: (others.find((ref) => !isMain(ref)) ?? others[0] ?? current)?.id };
+  return { a: (others.find(isMain) ?? others[0] ?? current)?.id, b: current?.id };
+}
+
+function group(label: string, refs: Ref[], kinds: RefKind[]): HTMLElement | string {
+  const options = refs.filter((ref) => kinds.includes(ref.kind)).map((ref) => h('option', { value: ref.id }, ref.name));
+  return options.length ? h('optgroup', { label }, ...options) : '';
+}
+
+function commitRow(commit: Commit): HTMLElement {
+  return h(
+    'div',
+    { className: 'graph-row' },
+    h('span', { className: 'subject', title: commit.subject }, commit.subject),
+    h('span', { className: 'author' }, commit.author),
+    h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
+  );
+}

@@ -1,0 +1,42 @@
+# Noosphere
+
+A VS Code extension for exploring the history of a Git repository.
+
+- **Graph:** the commits of all branches, remotes and tags. It updates itself when a branch moves.
+- **History search:** type a word and see every commit, on any branch, that added it or removed it, with date, author and the affected lines. The summary tells when it was first added, when it was last removed, and whether it is in the checked-out version. Hits are also marked in the graph. Commit messages can be searched too.
+- **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly.
+
+Clicking a file or a matching line opens VS Code's diff editor.
+
+## Usage
+
+Open it from the status bar ("Noosphere"), from the Source Control title bar, or with these commands:
+
+| Command | |
+| --- | --- |
+| `Noosphere: Open Git Graph` | Show the graph |
+| `Noosphere: Search Complete History` | Go to the search |
+| `Noosphere: Search Selection in Git History` | Also in the editor's context menu |
+| `Noosphere: Compare Two Branches` | Choose two branches or tags |
+
+The interface is available in English and German and follows VS Code's display language.
+
+## What counts as a hit
+
+A commit is listed when it changed how often the word occurs in a file. Commits that only edited a line around the word are left out. If a word left one file and appeared in another in the same commit, the hit is marked as *moved*. Merge commits are listed only for changes made in the merge itself. Stashes are not searched.
+
+`noosphere.maxGraphCommits` (default 50,000) limits the graph only, never the search.
+
+## Development
+
+Requires Node.js 22.18 or newer and Git 2.31 or newer.
+
+```sh
+npm install
+npm run check     # types
+npm test          # tests against temporary Git repositories
+npm run build     # bundle into dist/, then press F5 in VS Code
+npm run package   # noosphere.vsix
+```
+
+Install the package with `code --install-extension noosphere.vsix`.
