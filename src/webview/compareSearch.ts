@@ -41,14 +41,7 @@ export class CompareSearch {
     this.changed();
   }
 
-  /** Ends a running search. */
-  cancel(): void {
-    if (!this.search?.running) return;
-    this.abort();
-    this.search = undefined;
-    this.changed();
-  }
-
+  /** Ends the search, also a running one, and brings all commits back. */
   clear(): void {
     if (!this.search) return;
     this.abort();

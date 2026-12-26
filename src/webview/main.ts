@@ -100,7 +100,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   const shown = shownSearch();
   if (shown?.running && sameOptions(shown.options, readOptions())) {
-    if (view === 'compare') compare.search.cancel();
+    if (view === 'compare') compare.search.clear();
     else stopSearch();
   }
   else if (view === 'graph' && search && !search.running && sameOptions(search.options, readOptions())) jump(1);
