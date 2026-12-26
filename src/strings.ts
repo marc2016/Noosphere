@@ -93,6 +93,8 @@ export function webviewStrings() {
     noUpstream: l10n.t('This branch has no upstream to pull from.'),
     detached: l10n.t('No branch'),
     unpublished: l10n.t('no upstream'),
+    tickets: l10n.t('Jira'),
+    openTicket: l10n.t('Open {0} in Jira'),
     resizeDetail: l10n.t('Resize details'),
   };
 }

@@ -6,6 +6,7 @@ import { S, format, h } from './dom.ts';
 import { BranchFilter } from './branchFilter.ts';
 import { GraphView } from './graphView.ts';
 import { HitsView } from './hitsView.ts';
+import { setJira } from './tickets.ts';
 import { Toolbar } from './toolbar.ts';
 
 declare function acquireVsCodeApi(): {
@@ -29,6 +30,7 @@ const compare = new CompareView(send, (commit) => select(commit, 'compare'));
 const detail = new DetailView({
   send,
   hasCommit: (hash) => graph.commit(hash) !== undefined,
+  refNames: (hash) => graph.refNames(hash),
   openCommit: (hash) => {
     const commit = graph.commit(hash);
     if (commit) select(commit);
@@ -266,6 +268,12 @@ function receive(message: ToWebview): void {
       return;
     case 'state':
       toolbar.setState(message.state);
+      return;
+    case 'jira':
+      setJira(message.site);
+      for (const part of [graph, hits, compare]) part.update();
+      toolbar.render();
+      renderDetail();
       return;
     case 'busy':
       toolbar.setBusy(message.action);

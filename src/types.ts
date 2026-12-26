@@ -1,5 +1,7 @@
 /** Data and messages shared by the extension host and the webview. */
 
+import type { JiraSite } from './jira.ts';
+
 export interface Commit {
   hash: string;
   parents: string[];
@@ -146,6 +148,8 @@ export type ToWebview =
   | { type: 'repos'; repos: Repo[]; current: string | null }
   | { type: 'graphStart'; root: string; refs: Ref[]; filter: string[]; shallow: boolean }
   | { type: 'state'; state: RepoState }
+  /** Where tickets are linked to, or null for no links. */
+  | { type: 'jira'; site: JiraSite | null }
   /** Whether a button of the bar at the top is running. */
   | { type: 'busy'; action: ToolbarAction | null }
   | { type: 'commits'; commits: Commit[] }

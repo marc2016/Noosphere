@@ -2,6 +2,7 @@ import type { ChangedFile, Commit, Comparison, FromWebview, Ref, RefKind } from 
 import { S, day, dayAndTime, format, h } from './dom.ts';
 import { fileList } from './files.ts';
 import { VirtualList } from './list.ts';
+import { linked } from './tickets.ts';
 
 type Mode = 'base' | 'direct';
 
@@ -103,8 +104,7 @@ export class CompareView {
     this.result.hidden = !comparison;
     if (!comparison) return;
     const { onlyA, onlyB, mergeBase } = comparison;
-    this.titleA.textContent = format(S.onlyIn, this.name(this.sideA), onlyA.length);
-    this.titleB.textContent = format(S.onlyIn, this.name(this.sideB), onlyB.length);
+    this.renderTitles(comparison);
     this.emptyA.hidden = !(this.listA.element.hidden = !onlyA.length);
     this.emptyB.hidden = !(this.listB.element.hidden = !onlyB.length);
     this.listA.setItems(onlyA);
@@ -115,6 +115,18 @@ export class CompareView {
     );
     this.note.textContent = mergeBase ? format(S.commonAncestor, mergeBase.slice(0, 7)) : S.noMergeBase;
     this.renderFiles();
+  }
+
+  /** Draws everything that can hold a ticket again. */
+  update(): void {
+    this.listA.update();
+    this.listB.update();
+    if (this.comparison) this.renderTitles(this.comparison);
+  }
+
+  private renderTitles({ onlyA, onlyB }: Comparison): void {
+    this.titleA.replaceChildren(...linked(format(S.onlyIn, this.name(this.sideA), onlyA.length)));
+    this.titleB.replaceChildren(...linked(format(S.onlyIn, this.name(this.sideB), onlyB.length)));
   }
 
   private name(select: HTMLSelectElement): string {
@@ -168,7 +180,7 @@ function commitRow(commit: Commit): HTMLElement {
   return h(
     'div',
     { className: 'graph-row' },
-    h('span', { className: 'subject', title: commit.subject }, commit.subject),
+    h('span', { className: 'subject', title: commit.subject }, ...linked(commit.subject)),
     h('span', { className: 'author' }, commit.author),
     h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
   );

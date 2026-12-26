@@ -1,12 +1,15 @@
 import type { Commit, CommitDetail, FromWebview, Hit, HitFile } from '../types.ts';
 import { S, dayAndTime, format, h, highlight } from './dom.ts';
 import { fileList } from './files.ts';
+import { linked, ticketLink, ticketsIn } from './tickets.ts';
 
 interface Callbacks {
   send(message: FromWebview): void;
   /** Shows another commit, if the graph contains it. */
   openCommit(hash: string): void;
   hasCommit(hash: string): boolean;
+  /** Names of the branches and tags at a commit. */
+  refNames(hash: string): string[];
   close(): void;
 }
 
@@ -25,9 +28,10 @@ export class DetailView {
   }
 
   render(commit: Commit, detail: CommitDetail | undefined, hit: Hit | undefined, pattern: RegExp | undefined): void {
-    const { send, openCommit, hasCommit, close } = this.callbacks;
+    const { send, openCommit, hasCommit, refNames, close } = this.callbacks;
     const [, ...body] = (detail?.message ?? '').split('\n');
-    const mark = (text: string) => (hit?.kind === 'commit' && pattern ? highlight(text, pattern) : [text]);
+    const mark = (text: string) => linked(text, hit?.kind === 'commit' ? pattern : undefined);
+    const tickets = ticketsIn([detail?.message ?? commit.subject, ...refNames(commit.hash)]);
     const { scrollTop } = this.element;
     const person = (name: string, email: string | undefined) => `${name}${email ? ` <${email}>` : ''}`;
     const entry = (label: string, ...content: (Node | string)[]) => [h('dt', {}, label), h('dd', {}, ...content)];
@@ -39,6 +43,7 @@ export class DetailView {
       h(
         'dl',
         {},
+        ...(tickets.length ? entry(S.tickets, ...tickets.flatMap((ticket) => [ticketLink(ticket, ticket.key), ' '])) : []),
         ...entry(S.date, dayAndTime(commit.date)),
         ...entry(S.author, person(commit.author, detail?.email)),
         ...(detail ? entry(S.committer, person(detail.committer, detail.committerEmail), ...(detail.committerDate !== commit.date ? [h('br'), dayAndTime(detail.committerDate)] : [])) : []),

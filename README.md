@@ -7,6 +7,7 @@ A VS Code extension for exploring the history of a Git repository.
 - **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly. *Files* shows only the files that differ.
 - **Fetch, pull and push:** the bar at the top shows the checked-out branch and how many commits are waiting on either side. It also creates branches and stashes changes.
 - **Actions in the graph:** right-click a commit, branch or tag to switch branches, create branches and tags, merge, cherry-pick, revert, rename, delete or push.
+- **Jira links:** ticket keys such as `ABC-123` in commit messages and branch names open the ticket in the browser, once you have [set the address of Jira](#jira-links).
 
 Clicking a commit opens a panel on the right with its message, date, author, committer and changed files. Clicking a file or a matching line opens VS Code's diff editor.
 
@@ -53,6 +54,17 @@ The numbers on Pull and Push are as of the last fetch.
 | Tag | Check it out, push, delete, copy name |
 
 Noosphere asks before it merges, cherry-picks, reverts, deletes or pushes. It never pushes by force and never deletes anything on a remote. If a merge, cherry-pick or revert stops at a conflict, it can be aborted.
+
+### Jira links
+
+Enter the address of your Jira in the settings, for example:
+
+```json
+"noosphere.jira.url": "https://example.atlassian.net",
+"noosphere.jira.projects": ["ABC"]
+```
+
+Keys in commit messages and in the names of branches and tags become links, and the commit details list all tickets of a commit. The list of projects is optional. Without it, everything that looks like a key in capital letters is linked, which includes `UTF-8`. With it, only these projects are linked, also in small letters as in `feature/abc-123`. Noosphere only opens the address and never talks to Jira itself.
 
 The interface is available in English and German and follows VS Code's display language.
 

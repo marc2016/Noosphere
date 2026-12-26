@@ -2,6 +2,7 @@ import type { Commit, Hit, MenuContext, Ref } from '../types.ts';
 import { S, dayAndTime, h, highlight, minute } from './dom.ts';
 import { GraphLayout, type GraphRow } from './graph.ts';
 import { VirtualList } from './list.ts';
+import { linked } from './tickets.ts';
 
 const ROW_HEIGHT = 24;
 const LANE_WIDTH = 14;
@@ -91,6 +92,16 @@ export class GraphView {
     return index === undefined ? undefined : this.rows[index]!.commit;
   }
 
+  /** Names of the branches and tags at a commit. */
+  refNames(hash: string): string[] {
+    return (this.refs.get(hash) ?? []).map((ref) => ref.name);
+  }
+
+  /** Draws the visible rows again. */
+  update(): void {
+    this.list.update();
+  }
+
   select(hash: string | undefined, reveal: boolean): void {
     this.setSelected(hash);
     this.list.select(this.index.get(hash ?? '') ?? -1, reveal);
@@ -134,7 +145,7 @@ export class GraphView {
 
   private renderRow({ commit, graph }: Row): HTMLElement {
     const hit = this.hits?.get(commit.hash);
-    const mark = (text: string) => (hit?.kind === 'commit' && this.pattern ? highlight(text, this.pattern) : [text]);
+    const pattern = hit?.kind === 'commit' ? this.pattern : undefined;
     const refs = this.refs.get(commit.hash) ?? [];
     const row = h(
       'div',
@@ -142,9 +153,9 @@ export class GraphView {
       drawLanes(graph),
       hit && hitBadge(hit),
       ...refs.map((ref) => refBadge(ref, graph.color)),
-      h('span', { className: 'subject', title: commit.subject }, ...mark(commit.subject)),
+      h('span', { className: 'subject', title: commit.subject }, ...linked(commit.subject, pattern)),
       h('span', { className: 'date', title: dayAndTime(commit.date) }, minute(commit.date)),
-      h('span', { className: 'author', title: commit.author }, ...mark(commit.author)),
+      h('span', { className: 'author', title: commit.author }, ...(pattern ? highlight(commit.author, pattern) : [commit.author])),
       h('span', { className: 'hash' }, commit.hash.slice(0, 7)),
     );
     setContext(row, this.commitContext(commit));
@@ -154,7 +165,7 @@ export class GraphView {
 
 /** Name of a branch or tag, in the color of its line. */
 function refBadge(ref: Ref, color: number): HTMLElement {
-  const badge = h('span', { className: `ref ref-${ref.kind} lane-${color % LANE_COLORS}${ref.current ? ' current' : ''}`, title: ref.name }, ref.name);
+  const badge = h('span', { className: `ref ref-${ref.kind} lane-${color % LANE_COLORS}${ref.current ? ' current' : ''}`, title: ref.name }, ...linked(ref.name));
   // A detached HEAD is not a target of its own, so the menu of the commit opens.
   if (ref.kind !== 'head') setContext(badge, { noosphereTarget: ref.kind, ref: ref.id, current: ref.current });
   return badge;

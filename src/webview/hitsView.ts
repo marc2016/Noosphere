@@ -2,6 +2,7 @@ import type { Hit, HitKind, Presence } from '../types.ts';
 import { S, day, dayAndTime, format, h, highlight } from './dom.ts';
 import { hitBadge } from './graphView.ts';
 import { VirtualList } from './list.ts';
+import { linked } from './tickets.ts';
 
 type Filter = 'all' | HitKind;
 
@@ -75,6 +76,11 @@ export class HitsView {
     this.list.select(this.visible.findIndex((hit) => hit.commit.hash === hash), false);
   }
 
+  /** Draws the visible rows again. */
+  update(): void {
+    this.list.update();
+  }
+
   private setStatus(text: string): void {
     this.status.textContent = text;
     this.status.hidden = !text;
@@ -143,7 +149,7 @@ export class HitsView {
         'div',
         { className: 'hit-title' },
         hitBadge(hit),
-        h('span', { className: 'subject' }, ...(hit.kind === 'commit' ? highlight(commit.subject, this.pattern) : [commit.subject])),
+        h('span', { className: 'subject' }, ...linked(commit.subject, hit.kind === 'commit' ? this.pattern : undefined)),
         h('span', { className: 'author' }, ...(hit.kind === 'commit' ? highlight(commit.author, this.pattern) : [commit.author])),
         h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
       ),

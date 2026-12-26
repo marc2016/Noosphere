@@ -22,7 +22,10 @@ export class VirtualList<T> {
     this.element.addEventListener('scroll', () => this.update());
     this.element.addEventListener('keydown', (event) => this.onKey(event));
     this.content.addEventListener('click', (event) => {
-      const row = (event.target as Element).closest<HTMLElement>('.row');
+      const target = event.target as Element;
+      // VS Code opens links itself.
+      if (target.closest('a')) return;
+      const row = target.closest<HTMLElement>('.row');
       if (row) this.choose(Number(row.dataset.index));
     });
     new ResizeObserver(() => this.update()).observe(this.element);

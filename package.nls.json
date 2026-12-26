@@ -22,5 +22,8 @@
   "menu.copyHash": "Copy Commit ID",
   "menu.copyMessage": "Copy Commit Message",
   "view.actions": "[Open Git Graph](command:noosphere.open)\n[Search Complete History](command:noosphere.searchHistory)\n[Compare Two Branches](command:noosphere.compareBranches)\n[Changed Files Between Branches](command:noosphere.changedFiles)",
-  "config.maxGraphCommits": "Maximum number of commits shown in the graph. The history search always covers every commit."
+  "config.maxGraphCommits": "Maximum number of commits shown in the graph. The history search always covers every commit.",
+  "config.jira.url": "Address of Jira, such as `https://example.atlassian.net`. Ticket keys like `ABC-123` in commit messages and in the names of branches and tags then link to their ticket. Leave it empty for no links.",
+  "config.jira.url.error": "The address has to start with https:// or http://.",
+  "config.jira.projects": "Keys of the Jira projects to link, such as `ABC`. If the list is empty, everything that looks like a ticket key in capital letters is linked, which includes `UTF-8`. With a list, small letters count as well, such as in the branch `feature/abc-123`."
 }

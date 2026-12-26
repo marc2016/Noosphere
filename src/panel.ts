@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { fileUri } from './content.ts';
 import type { Git } from './git.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
+import { jiraSite } from './jira.ts';
 import { runMenuAction, type MenuAction, type Place } from './menu.ts';
 import type { Repositories } from './repositories.ts';
 import { findPresence, searchHistory } from './search.ts';
@@ -60,6 +61,9 @@ export class Panel implements vscode.Disposable {
         onDispose();
       }),
       repositories.onDidChange(() => this.sendRepos()),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (event.affectsConfiguration('noosphere.jira')) this.sendJira();
+      }),
       repositories.onDidActivity((root) => {
         if (root === this.root) this.scheduleRefresh();
       }),
@@ -179,8 +183,16 @@ export class Panel implements vscode.Disposable {
     this.root = root;
     this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
+    this.sendJira();
     this.shownState = '';
     this.loadGraph().catch((error) => this.reportError(error));
+  }
+
+  /** The settings may differ between the folders of a workspace. */
+  private sendJira(): void {
+    if (!this.root) return;
+    const settings = vscode.workspace.getConfiguration('noosphere.jira', vscode.Uri.file(this.root));
+    this.post({ type: 'jira', site: jiraSite(settings.get('url'), settings.get('projects')) });
   }
 
   private async sendState(): Promise<void> {
