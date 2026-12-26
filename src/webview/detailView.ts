@@ -1,7 +1,7 @@
 import type { Commit, CommitDetail, FromWebview, Hit, HitFile } from '../types.ts';
 import { S, dayAndTime, format, h, highlight } from './dom.ts';
 import { fileList } from './files.ts';
-import { linked, ticketLink, ticketsIn } from './tickets.ts';
+import { hasJira, linked, nameOf, requestNames, ticketLink, ticketsIn } from './tickets.ts';
 
 interface Callbacks {
   send(message: FromWebview): void;
@@ -11,6 +11,19 @@ interface Callbacks {
   /** Names of the branches and tags at a commit. */
   refNames(hash: string): string[];
   close(): void;
+  /** Starts to look for tickets from this commit on, or shows them up to it. */
+  startRange(commit: Commit): void;
+  finishRange(commit: Commit): void;
+  /** Goes back to the list of tickets between two commits. */
+  showRange(): void;
+}
+
+/** What the pane knows about a list of tickets between two commits. */
+interface RangeState {
+  /** The first commit, while the second one is still missing. */
+  start: Commit | undefined;
+  /** Whether there is a list to go back to. */
+  open: boolean;
 }
 
 /** Side pane with one commit: message, matches of the search, changed files. */
@@ -27,11 +40,32 @@ export class DetailView {
     this.element.replaceChildren();
   }
 
-  render(commit: Commit, detail: CommitDetail | undefined, hit: Hit | undefined, pattern: RegExp | undefined): void {
+  /** Shows something else than a commit. */
+  show(content: (Node | string)[]): void {
+    this.element.hidden = false;
+    this.element.replaceChildren(...content);
+  }
+
+  private rangeButtons(commit: Commit, { start, open }: RangeState): (Node | string)[] {
+    if (!hasJira()) return [];
+    const { startRange, finishRange, showRange } = this.callbacks;
+    const button = (text: string, onclick: () => void) => h('p', {}, h('button', { type: 'button', className: 'link', onclick }, text));
+    return [
+      ...(open ? [button(`← ${S.ticketRange}`, showRange)] : []),
+      start?.hash === commit.hash
+        ? h('p', { className: 'pick', role: 'status' }, S.pickCommit)
+        : start
+          ? button(format(S.ticketsWith, start.hash.slice(0, 7)), () => finishRange(commit))
+          : button(S.findTickets, () => startRange(commit)),
+    ];
+  }
+
+  render(commit: Commit, detail: CommitDetail | undefined, hit: Hit | undefined, pattern: RegExp | undefined, range: RangeState): void {
     const { send, openCommit, hasCommit, refNames, close } = this.callbacks;
     const [, ...body] = (detail?.message ?? '').split('\n');
     const mark = (text: string) => linked(text, hit?.kind === 'commit' ? pattern : undefined);
     const tickets = ticketsIn([detail?.message ?? commit.subject, ...refNames(commit.hash)]);
+    requestNames(tickets, (keys) => send({ type: 'names', keys }));
     const { scrollTop } = this.element;
     const person = (name: string, email: string | undefined) => `${name}${email ? ` <${email}>` : ''}`;
     const entry = (label: string, ...content: (Node | string)[]) => [h('dt', {}, label), h('dd', {}, ...content)];
@@ -43,7 +77,7 @@ export class DetailView {
       h(
         'dl',
         {},
-        ...(tickets.length ? entry(S.tickets, ...tickets.flatMap((ticket) => [ticketLink(ticket, ticket.key), ' '])) : []),
+        ...(tickets.length ? entry(S.tickets, ...tickets.map((ticket) => h('div', {}, ticketLink(ticket, ticket.key), nameOf(ticket.key) ? ` ${nameOf(ticket.key)}` : ''))) : []),
         ...entry(S.date, dayAndTime(commit.date)),
         ...entry(S.author, person(commit.author, detail?.email)),
         ...(detail ? entry(S.committer, person(detail.committer, detail.committerEmail), ...(detail.committerDate !== commit.date ? [h('br'), dayAndTime(detail.committerDate)] : [])) : []),
@@ -58,6 +92,7 @@ export class DetailView {
             )
           : []),
       ),
+      ...this.rangeButtons(commit, range),
       ...(detail && hit?.files.length ? this.matches(detail, hit, pattern!) : []),
       ...(detail
         ? [

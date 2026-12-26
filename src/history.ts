@@ -6,7 +6,7 @@ export const ALL_REFS = ['--exclude=refs/stash', '--all'];
 
 /** NUL-separated fields, read back by parseCommit. */
 export const COMMIT_FORMAT = '%H%x00%P%x00%an%x00%at%x00%s';
-const COMMIT_FIELDS = 5;
+export const COMMIT_FIELDS = 5;
 
 export function parseCommit(fields: string[]): Commit {
   const [hash = '', parents = '', author = '', date = '0', subject = ''] = fields;

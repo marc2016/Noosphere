@@ -168,6 +168,18 @@ export interface Comparison {
   filesDirect: ChangedFile[];
 }
 
+/** The tickets of all commits that "to" contains and "from" does not. */
+export interface TicketRange {
+  from: string;
+  to: string;
+  /** Neither contains the other, so the other direction has commits too. */
+  diverged: boolean;
+  /** Number of commits, and of those that name no ticket. */
+  commits: number;
+  without: number;
+  tickets: { key: string; url: string; commits: Commit[] }[];
+}
+
 export interface Repo {
   root: string;
   name: string;
@@ -180,7 +192,9 @@ export type ToWebview =
   | { type: 'graphStart'; root: string; refs: Ref[]; filter: string[]; shallow: boolean }
   | { type: 'state'; state: RepoState }
   /** Where tickets are linked to, or null for no links. */
-  | { type: 'jira'; site: JiraSite | null }
+  | { type: 'jira'; site: JiraSite | null; connected: boolean }
+  /** Names of tickets in the Jira with that address. */
+  | { type: 'names'; url: string; names: Record<string, string>; error?: string }
   /** Whether a button of the bar at the top is running. */
   | { type: 'busy'; action: ToolbarAction | null }
   | { type: 'commits'; commits: Commit[] }
@@ -189,6 +203,7 @@ export type ToWebview =
   | { type: 'hits'; id: number; hits: Hit[] }
   | { type: 'searchDone'; id: number; presence: Presence | null; error?: string }
   | { type: 'detail'; detail: CommitDetail }
+  | { type: 'tickets'; id: number; range?: TicketRange; error?: string }
   | { type: 'comparison'; id: number; comparison?: Comparison; error?: string }
   | { type: 'error'; message: string };
 
@@ -202,6 +217,11 @@ export type FromWebview =
   | { type: 'search'; id: number; options: SearchOptions }
   | { type: 'cancelSearch' }
   | { type: 'detail'; hash: string }
+  /** Asks for the tickets between two commits. */
+  | { type: 'tickets'; id: number; a: string; b: string }
+  /** Asks for the names of tickets. */
+  | { type: 'names'; keys: string[] }
+  | { type: 'connectJira' }
   | { type: 'compare'; id: number; a: string; b: string }
   | ({ type: 'openDiff' } & DiffRequest)
   | { type: 'copy'; text: string };

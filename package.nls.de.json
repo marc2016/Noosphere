@@ -9,6 +9,8 @@
   "command.fileHistory": "Historie dieser Datei",
   "command.stopHistory": "Suche anhalten",
   "command.closeHistory": "Historie schließen",
+  "command.jira.connect": "Mit Jira verbinden",
+  "command.jira.disconnect": "Anmeldung bei Jira entfernen",
   "menu.switch": "Zu diesem Branch wechseln",
   "menu.checkoutTag": "Tag auschecken",
   "menu.createBranch": "Branch hier erstellen...",

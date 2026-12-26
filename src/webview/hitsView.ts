@@ -13,7 +13,7 @@ export class HitsView {
   private readonly summary = h('div', { className: 'summary', hidden: true });
   private readonly filters = h('div', { className: 'filters', hidden: true });
   private readonly list: VirtualList<Hit>;
-  private readonly onSelect: (hit: Hit) => void;
+  private readonly onSelect: (hit: Hit, clicked: boolean) => void;
   private pattern = /(?!)/g;
   private query = '';
   private content = true;
@@ -21,7 +21,7 @@ export class HitsView {
   private visible: Hit[] = [];
   private filter: Filter = 'all';
 
-  constructor(onSelect: (hit: Hit) => void) {
+  constructor(onSelect: (hit: Hit, clicked: boolean) => void) {
     this.onSelect = onSelect;
     this.list = new VirtualList(S.hits, 46, (hit: Hit) => this.renderRow(hit), onSelect);
     this.list.element.hidden = true;
@@ -104,7 +104,7 @@ export class HitsView {
       this.applyFilter();
       this.renderFilters();
     }
-    this.onSelect(hit);
+    this.onSelect(hit, true);
     this.list.select(this.visible.indexOf(hit), true);
   }
 

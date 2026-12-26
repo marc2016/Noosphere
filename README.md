@@ -67,7 +67,16 @@ Enter the address of your Jira in the settings, for example:
 "noosphere.jira.projects": ["ABC"]
 ```
 
-Keys in commit messages and in the names of branches and tags become links, and the commit details list all tickets of a commit. The list of projects is optional. Without it, everything that looks like a key in capital letters is linked, which includes `UTF-8`. With it, only these projects are linked, also in small letters as in `feature/abc-123`. Noosphere only opens the address and never talks to Jira itself.
+Keys in commit messages and in the names of branches and tags become links, and the commit details list all tickets of a commit. The list of projects is optional. Without it, everything that looks like a key in capital letters is linked, which includes `UTF-8`. With it, only these projects are linked, also in small letters as in `feature/abc-123`. For the links, Noosphere only opens the address and never talks to Jira itself.
+
+To see which tickets were worked on between two commits, open one of them, choose *Jira tickets up to another commit…* in its details and click the other. Noosphere lists every ticket named after the older commit up to and including the newer one, with its commits, and copies the list on request, as links where the target knows them. For two branches or tags, use the button *Jira tickets* in the comparison.
+
+To see the names of the tickets as well, run `Noosphere: Connect to Jira`:
+
+- **Jira Cloud** asks for your email address and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). A token with the scope `read:jira-work` is enough.
+- **Jira Data Center** asks for a personal access token from your profile in Jira.
+
+VS Code keeps the token in the secret storage of your system. Noosphere only reads the names of tickets and changes nothing in Jira. `Noosphere: Remove Login to Jira` removes the token.
 
 The interface is available in English and German and follows VS Code's display language.
 

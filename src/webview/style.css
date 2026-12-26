@@ -31,14 +31,14 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 
-button[type='submit'] {
+button[type='submit'], .primary {
   padding: 3px 12px;
   border: 1px solid var(--vscode-button-border, transparent);
   border-radius: 2px;
   color: var(--vscode-button-foreground);
   background: var(--vscode-button-background);
 }
-button[type='submit']:hover { background: var(--vscode-button-hoverBackground); }
+button[type='submit']:hover, .primary:hover { background: var(--vscode-button-hoverBackground); }
 
 select {
   min-width: 0;
@@ -81,6 +81,10 @@ select {
 .ticket:hover { text-decoration: underline; }
 .ref .ticket, .toolbar .ticket { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
 .ref .ticket:hover, .toolbar .ticket:hover { text-decoration-style: solid; }
+
+.ticket-group h3 { margin-bottom: 2px; }
+.ticket-group .link { display: block; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick { padding: 5px 8px; background: var(--vscode-inputValidation-infoBackground); }
 
 /* Bar at the top */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 12px; border-bottom: 1px solid var(--border); }

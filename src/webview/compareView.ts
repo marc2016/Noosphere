@@ -2,7 +2,7 @@ import type { ChangedFile, Commit, Comparison, FromWebview, Ref, RefKind } from 
 import { S, day, dayAndTime, format, h } from './dom.ts';
 import { fileList } from './files.ts';
 import { VirtualList } from './list.ts';
-import { linked } from './tickets.ts';
+import { hasJira, linked } from './tickets.ts';
 
 type Mode = 'base' | 'direct';
 
@@ -13,6 +13,7 @@ export class CompareView {
   private readonly sideA = h('select', { ariaLabel: S.base, onchange: () => this.run() });
   private readonly sideB = h('select', { ariaLabel: S.compareWith, onchange: () => this.run() });
   private readonly status = h('p', { className: 'placeholder', role: 'status' });
+  private readonly tickets = h('button', { type: 'button', className: 'primary', hidden: true }, S.compareTickets);
   private readonly result = h('div', { className: 'compare-result', hidden: true });
   private readonly listA: VirtualList<Commit>;
   private readonly listB: VirtualList<Commit>;
@@ -33,15 +34,15 @@ export class CompareView {
   /** The files view answers "what is different", the comparison "what did the branch do". */
   private readonly modes: { all: Mode; filesOnly: Mode } = { all: 'base', filesOnly: 'direct' };
 
-  constructor(send: (message: FromWebview) => void, onSelect: (commit: Commit) => void) {
+  constructor(send: (message: FromWebview) => void, onSelect: (commit: Commit, clicked: boolean) => void, showTickets: (a: string, b: string) => void) {
     this.send = send;
-    this.listA = new VirtualList(S.base, 24, commitRow, (commit: Commit) => {
+    this.listA = new VirtualList(S.base, 24, commitRow, (commit: Commit, clicked) => {
       this.listB.select(-1, false);
-      onSelect(commit);
+      onSelect(commit, clicked);
     });
-    this.listB = new VirtualList(S.compareWith, 24, commitRow, (commit: Commit) => {
+    this.listB = new VirtualList(S.compareWith, 24, commitRow, (commit: Commit, clicked) => {
       this.listA.select(-1, false);
-      onSelect(commit);
+      onSelect(commit, clicked);
     });
     this.commits.append(
       h('section', {}, this.titleA, this.emptyA, this.listA.element),
@@ -57,10 +58,13 @@ export class CompareView {
       [this.sideA.value, this.sideB.value] = [this.sideB.value, this.sideA.value];
       this.run();
     });
+    this.tickets.addEventListener('click', () => {
+      if (this.comparison) showTickets(this.comparison.a, this.comparison.b);
+    });
     this.element = h(
       'div',
       { className: 'view' },
-      h('div', { className: 'compare-bar' }, h('label', {}, S.base, this.sideA), swap, h('label', {}, S.compareWith, this.sideB)),
+      h('div', { className: 'compare-bar' }, h('label', {}, S.base, this.sideA), swap, h('label', {}, S.compareWith, this.sideB), this.tickets),
       this.status,
       this.result,
     );
@@ -70,6 +74,7 @@ export class CompareView {
     this.visible = visible;
     this.filesOnly = filesOnly;
     this.commits.hidden = filesOnly;
+    this.renderTickets();
     this.renderFiles();
     if (visible && this.stale) this.run();
   }
@@ -102,6 +107,7 @@ export class CompareView {
     this.status.textContent = error ?? '';
     this.status.hidden = !error;
     this.result.hidden = !comparison;
+    this.renderTickets();
     if (!comparison) return;
     const { onlyA, onlyB, mergeBase } = comparison;
     this.renderTitles(comparison);
@@ -119,9 +125,15 @@ export class CompareView {
 
   /** Draws everything that can hold a ticket again. */
   update(): void {
+    this.renderTickets();
     this.listA.update();
     this.listB.update();
     if (this.comparison) this.renderTitles(this.comparison);
+  }
+
+  /** The files alone say nothing about tickets. */
+  private renderTickets(): void {
+    this.tickets.hidden = this.filesOnly || !this.comparison || !hasJira();
   }
 
   private renderTitles({ onlyA, onlyB }: Comparison): void {
@@ -139,6 +151,8 @@ export class CompareView {
     this.stale = false;
     this.request++;
     this.result.hidden = true;
+    this.comparison = undefined;
+    this.renderTickets();
     this.status.hidden = false;
     this.status.textContent = a && b ? S.loading : S.noCommits;
     if (a && b) this.send({ type: 'compare', id: this.request, a: a.hash, b: b.hash });

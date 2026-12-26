@@ -1,12 +1,13 @@
 import { CODE_PREFIX, matcher, parseInput } from '../matcher.ts';
-import type { Commit, CommitDetail, FromWebview, Hit, SearchOptions, ToWebview, View } from '../types.ts';
+import type { Commit, CommitDetail, FromWebview, Hit, SearchOptions, TicketRange, ToWebview, View } from '../types.ts';
 import { CompareView } from './compareView.ts';
 import { DetailView } from './detailView.ts';
 import { S, format, h } from './dom.ts';
 import { BranchFilter } from './branchFilter.ts';
 import { GraphView } from './graphView.ts';
 import { HitsView } from './hitsView.ts';
-import { setJira } from './tickets.ts';
+import { hasJira, setJira, setNames } from './tickets.ts';
+import { rangeContent } from './rangeView.ts';
 import { Toolbar } from './toolbar.ts';
 
 declare function acquireVsCodeApi(): {
@@ -22,20 +23,31 @@ let refresh: { start: Extract<ToWebview, { type: 'graphStart' }>; commits: Commi
 let selected: { commit: Commit; detail?: CommitDetail } | undefined;
 let search: { id: number; options: SearchOptions; pattern: RegExp; hits: Map<string, Hit>; running: boolean } | undefined;
 let searches = 0;
+/** The first commit of a list of tickets, while the second one is still missing. */
+let rangeStart: Commit | undefined;
+/** The tickets between two commits. Hidden while a commit was opened from the list. */
+let range: { id: number; a: string; b: string; result?: TicketRange; error?: string; hidden: boolean } | undefined;
+let ranges = 0;
 let view: View = 'graph';
 
-const graph = new GraphView((commit) => select(commit, 'graph'));
-const hits = new HitsView((hit) => select(hit.commit, 'hits'));
-const compare = new CompareView(send, (commit) => select(commit, 'compare'));
+const graph = new GraphView((commit, clicked) => choose(commit, 'graph', clicked));
+const hits = new HitsView((hit, clicked) => choose(hit.commit, 'hits', clicked));
+const compare = new CompareView(send, (commit, clicked) => choose(commit, 'compare', clicked), (a, b) => showRange(a, b));
 const detail = new DetailView({
   send,
   hasCommit: (hash) => graph.commit(hash) !== undefined,
   refNames: (hash) => graph.refNames(hash),
-  openCommit: (hash) => {
-    const commit = graph.commit(hash);
-    if (commit) select(commit);
-  },
+  openCommit,
   close: () => deselect(),
+  startRange: (commit) => {
+    rangeStart = commit;
+    renderDetail();
+  },
+  finishRange: (commit) => finishRange(commit),
+  showRange: () => {
+    if (range) range.hidden = false;
+    renderDetail();
+  },
 });
 
 // Toolbar
@@ -136,8 +148,20 @@ function showView(next: View): void {
 
 // Selected commit
 
+function openCommit(hash: string): void {
+  const commit = graph.commit(hash);
+  if (commit) select(commit);
+}
+
+/** A commit was selected in a list. A click also answers the question for the second commit of a range. */
+function choose(commit: Commit, source: View, clicked: boolean): void {
+  select(commit, source);
+  if (clicked) finishRange(commit);
+}
+
 function select(commit: Commit, source?: View): void {
   selected = { commit };
+  if (range) range.hidden = true;
   if (source !== 'graph') graph.select(commit.hash, true);
   if (source !== 'hits') hits.select(commit.hash);
   detail.element.scrollTop = 0;
@@ -147,7 +171,7 @@ function select(commit: Commit, source?: View): void {
 }
 
 function deselect(): void {
-  selected = undefined;
+  selected = rangeStart = range = undefined;
   graph.select(undefined, false);
   hits.select(undefined);
   compare.clearSelection();
@@ -155,8 +179,25 @@ function deselect(): void {
   updateNavigation();
 }
 
+/** Lists the tickets between the commit chosen before and this one. */
+function finishRange(commit: Commit): void {
+  if (rangeStart && rangeStart.hash !== commit.hash) showRange(rangeStart.hash, commit.hash);
+}
+
+function showRange(a: string, b: string): void {
+  rangeStart = undefined;
+  range = { id: ++ranges, a, b, hidden: false };
+  detail.element.scrollTop = 0;
+  renderDetail();
+  send({ type: 'tickets', id: range.id, a, b });
+}
+
 function renderDetail(): void {
-  if (selected && view !== 'files') detail.render(selected.commit, selected.detail, search?.hits.get(selected.commit.hash), search?.pattern);
+  if (range && !range.hidden && view !== 'files') {
+    const { result, error } = range;
+    const swap = () => result && showRange(result.to, result.from);
+    detail.show(rangeContent(result, error, { send, openCommit, hasCommit: (hash) => graph.commit(hash) !== undefined, close: () => deselect(), swap }));
+  } else if (selected && view !== 'files') detail.render(selected.commit, selected.detail, search?.hits.get(selected.commit.hash), search?.pattern, { start: rangeStart, open: !!range });
   else detail.clear();
   detailSplitter.hidden = detail.element.hidden;
 }
@@ -253,7 +294,7 @@ function receive(message: ToWebview): void {
       if (message.current) repoSelect.value = message.current;
       if (message.current !== (root ?? null)) {
         root = message.current ?? undefined;
-        refresh = selected = undefined;
+        refresh = selected = rangeStart = range = undefined;
         toolbar.setState(undefined);
         clearSearch();
         applyGraphStart({ type: 'graphStart', root: '', refs: [], filter: [], shallow: false });
@@ -270,9 +311,11 @@ function receive(message: ToWebview): void {
       toolbar.setState(message.state);
       return;
     case 'jira':
-      setJira(message.site);
+      setJira(message.site, message.connected);
       for (const part of [graph, hits, compare]) part.update();
       toolbar.render();
+      if (!hasJira()) rangeStart = range = undefined;
+      if (range) showRange(range.a, range.b);
       renderDetail();
       return;
     case 'busy':
@@ -327,6 +370,16 @@ function receive(message: ToWebview): void {
     case 'detail':
       if (message.detail.hash !== selected?.commit.hash) return;
       selected.detail = message.detail;
+      renderDetail();
+      return;
+    case 'names':
+      setNames(message.url, message.names, message.error);
+      renderDetail();
+      return;
+    case 'tickets':
+      if (message.id !== range?.id) return;
+      range.result = message.range;
+      range.error = message.error;
       renderDetail();
       return;
     case 'comparison':

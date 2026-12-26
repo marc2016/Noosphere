@@ -2,12 +2,14 @@ import * as vscode from 'vscode';
 import { openDiff } from './content.ts';
 import type { Git } from './git.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
-import { jiraSite } from './jira.ts';
+import type { JiraSite } from './jira.ts';
+import { siteOf, type JiraAccount } from './jiraAccount.ts';
 import { runMenuAction, type MenuAction, type Place } from './menu.ts';
 import { loadPage } from './page.ts';
 import type { Repositories } from './repositories.ts';
 import { findPresence, searchHistory } from './search.ts';
 import { loadState } from './state.ts';
+import { ticketsBetween } from './ticketRange.ts';
 import { runToolbarAction } from './toolbar.ts';
 import type { FromWebview, Hit, MenuContext, Ref, SearchOptions, ToolbarAction, ToWebview, View } from './types.ts';
 
@@ -24,6 +26,7 @@ export interface ShowRequest {
 export class Panel implements vscode.Disposable {
   private readonly panel: vscode.WebviewPanel;
   private readonly repositories: Repositories;
+  private readonly account: JiraAccount;
   private readonly subscriptions: vscode.Disposable[] = [];
   private root: string | undefined;
   private ready = false;
@@ -40,8 +43,9 @@ export class Panel implements vscode.Disposable {
   private stateRun = 0;
   private busy = false;
 
-  constructor(extensionUri: vscode.Uri, repositories: Repositories, onDispose: () => void) {
+  constructor(extensionUri: vscode.Uri, repositories: Repositories, account: JiraAccount, onDispose: () => void) {
     this.repositories = repositories;
+    this.account = account;
     this.panel = vscode.window.createWebviewPanel('noosphere', 'Noosphere', vscode.ViewColumn.Active, {
       retainContextWhenHidden: true,
     });
@@ -56,8 +60,9 @@ export class Panel implements vscode.Disposable {
         onDispose();
       }),
       repositories.onDidChange(() => this.sendRepos()),
+      account.onDidChange(() => void this.sendJira()),
       vscode.workspace.onDidChangeConfiguration((event) => {
-        if (event.affectsConfiguration('noosphere.jira')) this.sendJira();
+        if (event.affectsConfiguration('noosphere.jira')) void this.sendJira();
       }),
       repositories.onDidActivity((root) => {
         if (root === this.root) this.scheduleRefresh();
@@ -73,6 +78,11 @@ export class Panel implements vscode.Disposable {
     }
     if (request.root && request.root !== this.root) this.selectRepo(request.root);
     this.post({ type: 'show', view: request.view, ...(request.search !== undefined && { search: request.search }) });
+  }
+
+  /** The repository on display. */
+  get currentRoot(): string | undefined {
+    return this.root;
   }
 
   /** Runs an entry of the graph's context menu. */
@@ -156,6 +166,26 @@ export class Panel implements vscode.Disposable {
           this.post({ type: 'comparison', id: message.id, error: messageOf(error) });
         }
         return;
+      case 'tickets':
+        try {
+          const site = this.jira;
+          if (site) this.post({ type: 'tickets', id: message.id, range: await ticketsBetween(this.git, site, message.a, message.b) });
+        } catch (error) {
+          this.post({ type: 'tickets', id: message.id, error: messageOf(error) });
+        }
+        return;
+      case 'connectJira':
+        return this.account.connect(this.jira);
+      case 'names': {
+        const site = this.jira;
+        if (!site) return;
+        try {
+          this.post({ type: 'names', url: site.url, names: await this.account.names(site, message.keys) });
+        } catch (error) {
+          this.post({ type: 'names', url: site.url, names: {}, error: messageOf(error) });
+        }
+        return;
+      }
       case 'openDiff':
         return openDiff(this.git.root, message);
       case 'copy':
@@ -178,16 +208,19 @@ export class Panel implements vscode.Disposable {
     this.root = root;
     this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
-    this.sendJira();
+    void this.sendJira();
     this.shownState = '';
     this.loadGraph().catch((error) => this.reportError(error));
   }
 
-  /** The settings may differ between the folders of a workspace. */
-  private sendJira(): void {
-    if (!this.root) return;
-    const settings = vscode.workspace.getConfiguration('noosphere.jira', vscode.Uri.file(this.root));
-    this.post({ type: 'jira', site: jiraSite(settings.get('url'), settings.get('projects')) });
+  private get jira(): JiraSite | null {
+    return this.root ? siteOf(this.root) : null;
+  }
+
+  private async sendJira(): Promise<void> {
+    const { root, jira: site } = this;
+    const connected = !!site && (await this.account.isConnected(site));
+    if (root === this.root) this.post({ type: 'jira', site, connected });
   }
 
   private async sendState(): Promise<void> {

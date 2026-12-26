@@ -41,10 +41,10 @@ export class GraphView {
   private selected: string | undefined;
   private onBranch = false;
 
-  constructor(onSelect: (commit: Commit) => void) {
-    this.list = new VirtualList(S.graph, ROW_HEIGHT, (row: Row) => this.renderRow(row), ({ commit }) => {
+  constructor(onSelect: (commit: Commit, clicked: boolean) => void) {
+    this.list = new VirtualList(S.graph, ROW_HEIGHT, (row: Row) => this.renderRow(row), ({ commit }, clicked) => {
       this.setSelected(commit.hash);
-      onSelect(commit);
+      onSelect(commit, clicked);
     });
     this.element = h('div', { className: 'view graph-view' }, this.empty, this.head, this.list.element);
     this.setMessage(S.loading);
