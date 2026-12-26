@@ -4,11 +4,13 @@ import * as vscode from 'vscode';
 import { fileUri } from './content.ts';
 import type { Git } from './git.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
-import { runMenuAction, type MenuAction } from './menu.ts';
+import { runMenuAction, type MenuAction, type Place } from './menu.ts';
 import type { Repositories } from './repositories.ts';
 import { findPresence, searchHistory } from './search.ts';
+import { loadState } from './state.ts';
 import { webviewStrings } from './strings.ts';
-import type { FromWebview, Hit, MenuContext, Ref, SearchOptions, ToWebview, View } from './types.ts';
+import { runToolbarAction } from './toolbar.ts';
+import type { FromWebview, Hit, MenuContext, Ref, SearchOptions, ToolbarAction, ToWebview, View } from './types.ts';
 
 const REFRESH_DELAY = 500;
 const HIT_INTERVAL = 100;
@@ -34,6 +36,10 @@ export class Panel implements vscode.Disposable {
   private filter: string[] = [];
   /** State of all refs when the graph was loaded. */
   private loadedRefs = '';
+  /** State that the bar at the top shows, and the number of the last time it was read. */
+  private shownState = '';
+  private stateRun = 0;
+  private busy = false;
 
   constructor(extensionUri: vscode.Uri, repositories: Repositories, onDispose: () => void) {
     this.repositories = repositories;
@@ -72,12 +78,27 @@ export class Panel implements vscode.Disposable {
 
   /** Runs an entry of the graph's context menu. */
   async runAction(action: MenuAction, context: MenuContext): Promise<void> {
+    await this.act((place) => runMenuAction(action, context, place));
+  }
+
+  /** Runs a button of the bar at the top, one at a time. */
+  private async runToolbarAction(action: ToolbarAction): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.post({ type: 'busy', action });
+    await this.act((place) => runToolbarAction(action, place));
+    this.busy = false;
+    this.post({ type: 'busy', action: null });
+  }
+
+  private async act(run: (place: Place) => Promise<void>): Promise<void> {
     const { root } = this;
     if (!root) return;
+    const refresh = () => {
+      if (root === this.root) this.scheduleRefresh();
+    };
     try {
-      await runMenuAction(action, context, this.repositories, root, () => {
-        if (root === this.root) this.scheduleRefresh();
-      });
+      await run({ repositories: this.repositories, root, git: this.repositories.git(root), refresh });
     } catch (error) {
       void vscode.window.showErrorMessage(messageOf(error));
     }
@@ -116,6 +137,8 @@ export class Panel implements vscode.Disposable {
         return this.selectRepo(message.root);
       case 'refresh':
         return this.loadGraph();
+      case 'action':
+        return this.runToolbarAction(message.action);
       case 'filter':
         this.filter = message.refs;
         return this.loadGraph();
@@ -156,13 +179,23 @@ export class Panel implements vscode.Disposable {
     this.root = root;
     this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
+    this.shownState = '';
     this.loadGraph().catch((error) => this.reportError(error));
+  }
+
+  private async sendState(): Promise<void> {
+    const run = ++this.stateRun;
+    const state = await loadState(this.git);
+    if (run !== this.stateRun || JSON.stringify(state) === this.shownState) return;
+    this.shownState = JSON.stringify(state);
+    this.post({ type: 'state', state });
   }
 
   private async loadGraph(): Promise<void> {
     this.graphRun?.abort();
     const run = (this.graphRun = new AbortController());
     const { git } = this;
+    this.sendState().catch((error) => this.reportError(error));
     const [refs, shallow] = await Promise.all([loadRefs(git), isShallow(git)]);
     if (run.signal.aborted) return;
     this.loadedRefs = fingerprint(refs);
@@ -179,7 +212,9 @@ export class Panel implements vscode.Disposable {
     clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(async () => {
       try {
-        if (this.ready && fingerprint(await loadRefs(this.git)) !== this.loadedRefs) await this.loadGraph();
+        if (!this.ready) return;
+        if (fingerprint(await loadRefs(this.git)) !== this.loadedRefs) await this.loadGraph();
+        else await this.sendState();
       } catch (error) {
         this.reportError(error);
       }

@@ -35,6 +35,26 @@ export interface MenuContext {
   current?: boolean;
 }
 
+/** The buttons of the bar at the top. */
+export type ToolbarAction = 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'popStash';
+
+/** What the bar at the top shows. Counts are as of the last fetch. */
+export interface RepoState {
+  hasCommits: boolean;
+  hasRemote: boolean;
+  /** The checked-out branch. Missing when HEAD is detached. */
+  branch?: string;
+  /** Missing if the branch has none or it does not exist (any more). The remote is missing if it is a local branch. */
+  upstream?: { id: string; name: string; remote?: string };
+  /** Commits of the upstream that the branch does not have. */
+  incoming: number;
+  /** Whether the branch and its upstream both have commits of their own. */
+  diverged: boolean;
+  /** Commits that a push would bring to the remote, null if the branch is not there yet. Missing if the remote is not clear. */
+  outgoing?: number | null;
+  stashes: number;
+}
+
 export interface SearchOptions {
   query: string;
   /** 'commit' looks at the message, the author and the commit id. */
@@ -125,6 +145,9 @@ export type View = 'graph' | 'hits' | 'compare' | 'files';
 export type ToWebview =
   | { type: 'repos'; repos: Repo[]; current: string | null }
   | { type: 'graphStart'; root: string; refs: Ref[]; filter: string[]; shallow: boolean }
+  | { type: 'state'; state: RepoState }
+  /** Whether a button of the bar at the top is running. */
+  | { type: 'busy'; action: ToolbarAction | null }
   | { type: 'commits'; commits: Commit[] }
   | { type: 'graphDone'; truncated: boolean }
   | { type: 'show'; view: View; search?: string }
@@ -138,6 +161,7 @@ export type FromWebview =
   | { type: 'ready' }
   | { type: 'selectRepo'; root: string }
   | { type: 'refresh' }
+  | { type: 'action'; action: ToolbarAction }
   /** Ids of the branches to show and search. Empty for everything. */
   | { type: 'filter'; refs: string[] }
   | { type: 'search'; id: number; options: SearchOptions }

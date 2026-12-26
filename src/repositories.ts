@@ -17,6 +17,7 @@ interface GitApi {
 interface ApiRepository {
   readonly rootUri: vscode.Uri;
   readonly state: { readonly onDidChange: vscode.Event<void> };
+  fetch(options: { remote?: string; all?: boolean }): Promise<void>;
   push(remoteName: string, branchName: string, setUpstream: boolean): Promise<void>;
 }
 
@@ -72,12 +73,22 @@ export class Repositories implements vscode.Disposable {
     return new Git(root, this.api.git.path);
   }
 
-  /** Pushes a ref to the same name. VS Code's Git extension does it, because it can ask for credentials. */
+  /** Fetches from one remote, or from all. */
+  async fetch(root: string, remote?: string): Promise<void> {
+    await this.transfer(root, (repo) => repo.fetch(remote ? { remote } : { all: true }));
+  }
+
+  /** Pushes a ref to the same name. */
   async push(root: string, remote: string, id: string, setUpstream: boolean): Promise<void> {
+    await this.transfer(root, (repo) => repo.push(remote, `${id}:${id}`, setUpstream));
+  }
+
+  /** VS Code's Git extension talks to remotes, because it can ask for credentials. */
+  private async transfer(root: string, run: (repo: ApiRepository) => Promise<void>): Promise<void> {
     const repo = this.api.repositories.find((repo) => repo.rootUri.fsPath === root);
     if (!repo) throw new Error(vscode.l10n.t('Unknown repository: {0}', root));
     try {
-      await repo.push(remote, `${id}:${id}`, setUpstream);
+      await run(repo);
     } catch (error) {
       // The message only says that Git failed, the reason is in its output.
       const { stderr } = error as { stderr?: string };

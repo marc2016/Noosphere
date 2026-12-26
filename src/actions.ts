@@ -134,3 +134,29 @@ export async function abort(git: Git, stopped: Stopped): Promise<boolean> {
 async function resolve(git: Git, name: string): Promise<string> {
   return (await git.run(['rev-parse', '--verify', '--quiet', name], { okCodes: [1] })).trim();
 }
+
+/** Moves the checked-out branch forward. Fails if it has commits of its own. */
+export async function fastForward(git: Git, revision: string): Promise<void> {
+  await git.run(['merge', '--ff-only', revision]);
+}
+
+/** Puts all uncommitted changes aside, with untracked files. Returns false if there are none. */
+export async function stash(git: Git): Promise<boolean> {
+  const before = await resolve(git, 'refs/stash');
+  // Git removes the untracked files with a pathspec of its own, which must not be taken literally.
+  await git.run(['--no-literal-pathspecs', 'stash', 'push', '--include-untracked']);
+  return (await resolve(git, 'refs/stash')) !== before;
+}
+
+/** Brings the latest stash back. Returns false, and keeps the stash, if there are conflicts. */
+export async function popStash(git: Git): Promise<boolean> {
+  const unmerged = () => git.run(['ls-files', '--unmerged']);
+  const before = await unmerged();
+  try {
+    await git.run(['stash', 'pop']);
+    return true;
+  } catch (error) {
+    if (!before && (await unmerged())) return false;
+    throw error;
+  }
+}

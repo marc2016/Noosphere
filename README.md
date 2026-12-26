@@ -5,6 +5,7 @@ A VS Code extension for exploring the history of a Git repository.
 - **Graph:** the commits of all branches, remotes and tags, with date, author and commit ID. It can be limited to some branches and updates itself when a branch moves. A search started here marks the hits and jumps between them.
 - **History search:** type `code:` and a word, such as `code:discount`, and see every commit, on any branch, that added it or removed it, with date, author and the affected lines. The summary tells when it was first added, when it was last removed, and whether it is in the checked-out version. Without `code:`, the search looks at message, author and commit ID.
 - **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly. *Files* shows only the files that differ.
+- **Fetch, pull and push:** the bar at the top shows the checked-out branch and how many commits are waiting on either side. It also creates branches and stashes changes.
 - **Actions in the graph:** right-click a commit, branch or tag to switch branches, create branches and tags, merge, cherry-pick, revert, rename, delete or push.
 
 Clicking a commit opens a panel on the right with its message, date, author, committer and changed files. Clicking a file or a matching line opens VS Code's diff editor.
@@ -28,6 +29,19 @@ Open it from the "Noosphere" section or the title bar of the Source Control view
 | `Noosphere: Search Selection in Git History` | Also in the editor's context menu |
 | `Noosphere: Compare Two Branches` | Choose two branches or tags |
 | `Noosphere: Show Changed Files Between Two Branches` | Only the files |
+
+### Bar at the top
+
+| Button | |
+| --- | --- |
+| Fetch | Get the news of all remotes. Your branches and files stay as they are. |
+| Pull | Fetch, then bring the upstream's new commits into the checked-out branch. If both sides have new commits, Noosphere asks before it merges. It never rebases. |
+| Push | Push the checked-out branch after a confirmation. A branch without an upstream gets one. |
+| Branch | Create a branch at the checked-out commit and switch to it |
+| Stash | Put all uncommitted changes aside, with untracked files |
+| Pop | Bring the latest stash back. If it conflicts, the stash is kept. |
+
+The numbers on Pull and Push are as of the last fetch.
 
 ### Context menu of the graph
 
