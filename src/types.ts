@@ -95,6 +95,26 @@ export interface Hit {
   files: HitFile[];
 }
 
+/** First and last line, counted from 1. */
+export interface LineRange {
+  start: number;
+  end: number;
+}
+
+/** What a commit changed in the lines or the file whose history is shown. */
+export interface FileChange {
+  commit: Commit;
+  path: string;
+  oldPath?: string;
+  /** Git status letter: A, M, D, R. */
+  status: string;
+  binary: boolean;
+  added: number;
+  removed: number;
+  /** The first changed lines. */
+  lines: HitLine[];
+}
+
 /** Where the word stands in the checked-out commit. */
 export interface Presence {
   files: number;
@@ -109,6 +129,17 @@ export interface ChangedFile {
   /** null for binary files. */
   added: number | null;
   removed: number | null;
+}
+
+export interface DiffRequest {
+  from: string;
+  to: string;
+  path: string;
+  oldPath?: string;
+  /** Git status letter. A file that was added or deleted has only one side. */
+  status: string;
+  line?: number;
+  labels?: [string, string];
 }
 
 export interface CommitDetail {
@@ -172,5 +203,17 @@ export type FromWebview =
   | { type: 'cancelSearch' }
   | { type: 'detail'; hash: string }
   | { type: 'compare'; id: number; a: string; b: string }
-  | { type: 'openDiff'; from: string; to: string; path: string; oldPath?: string; status: string; line?: number; labels?: [string, string] }
+  | ({ type: 'openDiff' } & DiffRequest)
   | { type: 'copy'; text: string };
+
+/** Messages of the history in the sidebar. */
+export type ToHistory =
+  /** Text that names the file and the lines, and the full path. */
+  | { type: 'start'; title: string; path: string; ofLines: boolean }
+  | { type: 'changes'; changes: FileChange[] }
+  | { type: 'done'; note: string };
+
+export type FromHistory =
+  | { type: 'ready' }
+  /** Opens the diff of a listed change, at a line of the new version. */
+  | { type: 'open'; index: number; line?: number };

@@ -1,14 +1,11 @@
-import { Git, splitter } from './git.ts';
+import { Git } from './git.ts';
 import { ALL_REFS, COMMIT_FORMAT, parseCommit, recordReader } from './history.ts';
 import { matcher } from './matcher.ts';
+import { PATCH_ARGS, PatchReader, snippet, type PatchFile } from './patch.ts';
 import type { Commit, Hit, HitFile, HitLine, Presence, SearchOptions } from './types.ts';
 
 const MAX_LINES_PER_FILE = 20;
 const MAX_FILES_PER_HIT = 100;
-const SNIPPET_LENGTH = 240;
-
-/** Starts a commit in the output. No line of a diff can begin with it. */
-const COMMIT_MARK = '\x01';
 
 /**
  * Finds the commits, by default on any branch, that changed how often a word
@@ -45,72 +42,48 @@ const searchContent: Search = async (git, options, onHit, signal, revisions) => 
   // so whole words use -G, which reports every changed line with the text.
   const pick = options.wholeWord ? `-G${options.query.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}` : `-S${options.query}`;
   const parser = new HitParser(matcher(options), onHit);
-  const lines = splitter('\n', (line) => parser.line(line));
   await git.stream(
     [
       'log',
       ...revisions,
       pick,
       ...(options.matchCase ? [] : ['-i']),
-      `--format=${COMMIT_MARK}${COMMIT_FORMAT}`,
-      '--patch',
+      ...PATCH_ARGS,
       // Shows merges only where the result differs from every parent.
       '--cc',
-      '--unified=0',
-      '-M',
-      '--no-ext-diff',
-      '--no-textconv',
-      '--submodule=short',
-      '--src-prefix=a/',
-      '--dst-prefix=b/',
     ],
-    lines.write,
+    parser.write,
     { signal },
   );
-  lines.end();
   parser.end();
 };
 
-/** Reads `git log --patch --cc --unified=0` and counts the matches per file. */
+/** Counts the matches per file of each commit. */
 class HitParser {
   private readonly pattern: RegExp;
   private readonly onHit: (hit: Hit) => void;
-  private commit: Commit | undefined;
   private files: HitFile[] = [];
-  private file: HitFile | undefined;
-  private inHunk = false;
-  /** Number of parents the current hunk is compared with. */
-  private parents = 1;
-  private oldLine = 0;
-  private newLine = 0;
+  private readonly counts = new Map<PatchFile, HitFile>();
+  private readonly reader = new PatchReader({
+    line: (file, line) => this.count(file, line),
+    fileEnd: (file) => this.finishFile(file),
+    commitEnd: (commit) => this.finishCommit(commit),
+  });
+  readonly write = this.reader.write;
 
   constructor(pattern: RegExp, onHit: (hit: Hit) => void) {
     this.pattern = pattern;
     this.onHit = onHit;
   }
 
-  line(line: string): void {
-    if (line.startsWith(COMMIT_MARK)) {
-      this.end();
-      this.commit = parseCommit(line.slice(1).split('\0'));
-    } else if (line.startsWith('diff --')) {
-      this.finishFile();
-      this.file = { path: '', added: 0, removed: 0, lines: [] };
-    } else if (line.startsWith('@@')) {
-      this.startHunk(line);
-    } else if (this.inHunk) {
-      this.hunkLine(line);
-    } else if (this.file) {
-      this.fileHeader(line, this.file);
-    }
+  end(): void {
+    this.reader.end();
   }
 
-  end(): void {
-    this.finishFile();
-    const { commit, files } = this;
-    this.commit = undefined;
+  private finishCommit(commit: Commit): void {
+    const { files } = this;
     this.files = [];
-    if (!commit || !files.length) return;
+    if (!files.length) return;
     const sum = (key: 'added' | 'removed') => files.reduce((total, file) => total + file[key], 0);
     // Binary files have no count, so they only decide when nothing else does.
     const added = sum('added') || files.filter((f) => f.binary === 'added').length;
@@ -119,87 +92,30 @@ class HitParser {
     this.onHit({ commit, kind, added: sum('added'), removed: sum('removed'), files: files.slice(0, MAX_FILES_PER_HIT) });
   }
 
-  private finishFile(): void {
-    const { file } = this;
-    this.file = undefined;
-    this.inHunk = false;
-    if (file && (file.binary || file.added !== file.removed)) this.files.push(file);
+  private finishFile(source: PatchFile): void {
+    const { from, to, binary } = source;
+    const file = this.counts.get(source) ?? { path: '', added: 0, removed: 0, lines: [] };
+    this.counts.clear();
+    if (!binary && file.added === file.removed) return;
+    file.path = to ?? from ?? '';
+    if (from && to && from !== to) file.oldPath = from;
+    if (binary) file.binary = !from ? 'added' : !to ? 'removed' : 'changed';
+    this.files.push(file);
   }
 
-  private fileHeader(line: string, file: HitFile): void {
-    const binary = /^Binary files (.+) and (.+) differ$/.exec(line);
-    if (binary) {
-      const from = parsePath(binary[1]!);
-      const to = parsePath(binary[2]!);
-      file.binary = !from ? 'added' : !to ? 'removed' : 'changed';
-      setPaths(file, from, to);
-    } else if (line.startsWith('--- ')) {
-      setPaths(file, parsePath(line.slice(4)), undefined);
-    } else if (line.startsWith('+++ ')) {
-      setPaths(file, file.path || undefined, parsePath(line.slice(4)));
-    }
-  }
-
-  private startHunk(line: string): void {
-    this.inHunk = true;
-    this.parents = /^@+/.exec(line)![0].length - 1;
-    this.oldLine = Number(/ -(\d+)/.exec(line)?.[1] ?? 0);
-    this.newLine = Number(/ \+(\d+)/.exec(line)?.[1] ?? 0);
-  }
-
-  private hunkLine(line: string): void {
-    if (line.startsWith('\\')) return;
-    // A merge has one column per parent. Only lines that differ from all of
-    // them were changed by the merge itself.
-    const columns = line.slice(0, this.parents);
-    const removed = columns.includes('-');
-    const inFirstParent = columns[0] !== '+' && (!removed || columns[0] === '-');
-    if (columns === '+'.repeat(this.parents)) this.count('+', this.newLine, line.slice(this.parents));
-    else if (columns === '-'.repeat(this.parents)) this.count('-', this.oldLine, line.slice(this.parents));
-    if (!removed) this.newLine++;
-    if (inFirstParent) this.oldLine++;
-  }
-
-  private count(sign: HitLine['sign'], line: number, text: string): void {
-    const file = this.file;
-    if (!file) return;
+  private count(source: PatchFile, { sign, line, target, text }: HitLine): void {
     let matches = 0;
     let first = 0;
     for (const match of text.matchAll(this.pattern)) {
       if (!matches++) first = match.index;
     }
     if (!matches) return;
+    let file = this.counts.get(source);
+    if (!file) this.counts.set(source, (file = { path: '', added: 0, removed: 0, lines: [] }));
     if (sign === '+') file.added += matches;
     else file.removed += matches;
-    if (file.lines.length < MAX_LINES_PER_FILE) file.lines.push({ sign, line, target: this.newLine, text: snippet(text, first) });
+    if (file.lines.length < MAX_LINES_PER_FILE) file.lines.push({ sign, line, target, text: snippet(text, first) });
   }
-}
-
-function setPaths(file: HitFile, from: string | undefined, to: string | undefined): void {
-  file.path = to ?? from ?? '';
-  if (from && to && from !== to) file.oldPath = from;
-}
-
-/** Path from a diff header, or undefined for /dev/null. */
-export function parsePath(raw: string): string | undefined {
-  let path = raw.replace(/\t$/, '');
-  if (path === '/dev/null') return undefined;
-  if (path.startsWith('"')) {
-    const escapes: Record<string, string> = { a: '\x07', b: '\b', t: '\t', n: '\n', v: '\v', f: '\f', r: '\r' };
-    path = path.slice(1, -1).replace(/\\([0-7]{3}|.)/g, (_, code: string) =>
-      code.length === 3 ? String.fromCharCode(parseInt(code, 8)) : (escapes[code] ?? code),
-    );
-  }
-  return path.slice(2);
-}
-
-/** Keeps long lines, such as minified code, short around the match. */
-function snippet(text: string, match: number): string {
-  const line = text.replace(/\r$/, '');
-  if (line.length <= SNIPPET_LENGTH) return line;
-  const start = Math.max(0, Math.min(match - 60, line.length - SNIPPET_LENGTH));
-  const end = start + SNIPPET_LENGTH;
-  return (start ? '…' : '') + line.slice(start, end) + (end < line.length ? '…' : '');
 }
 
 /** How often the word occurs in the checked-out commit, or null without one. */

@@ -95,6 +95,12 @@ export function webviewStrings() {
     unpublished: l10n.t('no upstream'),
     tickets: l10n.t('Jira'),
     openTicket: l10n.t('Open {0} in Jira'),
+    oneCommit: l10n.t('1 commit'),
+    noChanges: l10n.t('No commits found.'),
+    moreLines: l10n.t('+{0} more lines'),
+    renamedFrom: l10n.t('Renamed from {0}'),
+    noTextChange: l10n.t('No changed lines'),
+    mergedLines: l10n.t('Merge: both sides had changed these lines'),
     resizeDetail: l10n.t('Resize details'),
   };
 }
