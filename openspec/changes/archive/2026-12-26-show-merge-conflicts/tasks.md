@@ -8,7 +8,7 @@
 ## 2. View
 
 - [x] 2.1 Show the result below the choice of the sides, and open the difference of a selected file; verify that `npm run check` passes and every new text is translated
-- [ ] 2.2 Describe it in the README and raise the version to 0.12.0; verify with `npm run package`
+- [x] 2.2 Describe it in the README and raise the version to 0.12.0; verify with `npm run package`
 
 ## 3. Integration
 
