@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { searchSides } from './compareSearch.ts';
 import { openDiff } from './content.ts';
+import { checkConflicts } from './conflicts.ts';
 import { loadContaining } from './contains.ts';
 import type { Git } from './git.ts';
 import { findEqual } from './equal.ts';
@@ -42,6 +43,7 @@ export class Panel implements vscode.Disposable {
   private searchRun: AbortController | undefined;
   private sidesRun: AbortController | undefined;
   private containingRun: AbortController | undefined;
+  private conflictsRun: AbortController | undefined;
   private equalRun: AbortController | undefined;
   private refreshTimer: NodeJS.Timeout | undefined;
   /** Ids of the branches to show and search. Empty for everything. */
@@ -201,6 +203,16 @@ export class Panel implements vscode.Disposable {
       case 'cancelSides':
         this.sidesRun?.abort();
         return;
+      case 'conflicts': {
+        this.conflictsRun?.abort();
+        const run = (this.conflictsRun = new AbortController());
+        try {
+          this.post({ type: 'conflicts', id: message.id, check: await checkConflicts(this.git, message.a, message.b, run.signal) });
+        } catch (error) {
+          if (!isAbort(error)) this.post({ type: 'conflicts', id: message.id, error: messageOf(error) });
+        }
+        return;
+      }
       case 'tickets':
         try {
           const site = this.jira;
@@ -242,6 +254,7 @@ export class Panel implements vscode.Disposable {
     this.searchRun?.abort();
     this.sidesRun?.abort();
     this.containingRun?.abort();
+    this.conflictsRun?.abort();
     this.equalRun?.abort();
     this.root = root;
     this.filter = [];
@@ -355,6 +368,7 @@ export class Panel implements vscode.Disposable {
     clearTimeout(this.refreshTimer);
     this.graphRun?.abort();
     this.containingRun?.abort();
+    this.conflictsRun?.abort();
     this.equalRun?.abort();
     this.searchRun?.abort();
     this.sidesRun?.abort();

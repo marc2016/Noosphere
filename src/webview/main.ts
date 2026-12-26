@@ -471,6 +471,9 @@ function receive(message: ToWebview): void {
     case 'comparison':
       compare.show(message.id, message.comparison, message.error);
       return;
+    case 'conflicts':
+      compare.showConflicts(message.id, message.check, message.error);
+      return;
     case 'sides':
       compare.search.show(message.id, message.result, message.error);
       return;

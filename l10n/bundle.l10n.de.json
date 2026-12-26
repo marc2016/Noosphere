@@ -221,5 +221,17 @@
   "1 file": "1 Datei",
   "{0} files": "{0} Dateien",
   "No commit on either side changed how often this occurs.": "Kein Commit auf einer der beiden Seiten hat daran etwas geändert.",
-  "Only in {0} ({1} of {2})": "Nur in {0} ({1} von {2})"
+  "Only in {0} ({1} of {2})": "Nur in {0} ({1} von {2})",
+  "{0} can be merged into {1} without conflicts.": "{0} lässt sich ohne Konflikte in {1} mergen.",
+  "{0} already contains everything from {1}.": "{0} enthält schon alles aus {1}.",
+  "Merging {0} into {1} would cause conflicts in 1 file": "Merge von {0} in {1}: Konflikte in 1 Datei",
+  "Merging {0} into {1} would cause conflicts in {2} files": "Merge von {0} in {1}: Konflikte in {2} Dateien",
+  "Git 2.38 or newer is needed to check for merge conflicts.": "Um Merge-Konflikte vorab zu prüfen, brauchst du Git 2.38 oder neuer.",
+  "Changed on both sides": "Auf beiden Seiten geändert",
+  "Added on both sides": "Auf beiden Seiten neu",
+  "Deleted in {0}, changed in {1}": "In {0} gelöscht, in {1} geändert",
+  "1 place": "1 Stelle",
+  "{0} places": "{0} Stellen",
+  "Moved or replaced in different ways": "Unterschiedlich verschoben oder ersetzt",
+  "Checking for merge conflicts…": "Merge-Konflikte werden geprüft …"
 }

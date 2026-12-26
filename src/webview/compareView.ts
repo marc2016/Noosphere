@@ -1,6 +1,7 @@
-import type { ChangedFile, Commit, Comparison, FromWebview, Ref, RefKind } from '../types.ts';
+import type { ChangedFile, Commit, Comparison, ConflictCheck, FromWebview, Ref, RefKind } from '../types.ts';
 import { CompareSearch } from './compareSearch.ts';
 import { S, day, dayAndTime, format, h } from './dom.ts';
+import { ConflictView } from './conflictView.ts';
 import { fileList } from './files.ts';
 import { hitBadge } from './graphView.ts';
 import { VirtualList } from './list.ts';
@@ -30,6 +31,8 @@ export class CompareView {
   private readonly mode = h('select', { ariaLabel: S.filesView, onchange: () => this.chooseMode() });
   private readonly note = h('p', { className: 'meta' });
   private readonly files = h('div', { className: 'compare-files' });
+  private readonly conflicts = new ConflictView();
+  private readonly merge = h('div', {}, this.conflicts.element);
   private refs = new Map<string, Ref>();
   private comparison: Comparison | undefined;
   /** Commits that make the same change on both sides, each with its counterpart. */
@@ -83,6 +86,7 @@ export class CompareView {
       'div',
       { className: 'view' },
       h('div', { className: 'compare-bar' }, h('label', {}, S.base, this.sideA), swap, h('label', {}, S.compareWith, this.sideB), this.tickets),
+      this.merge,
       this.status,
       this.result,
     );
@@ -91,7 +95,7 @@ export class CompareView {
   setVisible(visible: boolean, filesOnly: boolean): void {
     this.visible = visible;
     this.filesOnly = filesOnly;
-    this.commits.hidden = filesOnly;
+    this.commits.hidden = this.merge.hidden = filesOnly;
     this.search.element.classList.toggle('files-only', filesOnly);
     this.renderTickets();
     this.renderFiles();
@@ -140,6 +144,19 @@ export class CompareView {
     );
     this.note.textContent = mergeBase ? format(S.commonAncestor, mergeBase.slice(0, 7)) : S.noMergeBase;
     this.renderFiles();
+  }
+
+  showConflicts(id: number, check: ConflictCheck | undefined, error: string | undefined): void {
+    const a = this.refs.get(this.sideA.value);
+    const b = this.refs.get(this.sideB.value);
+    if (id !== this.request || !a || !b) return;
+    if (!check) return this.conflicts.say(error ?? '');
+    this.conflicts.show(check, a.name, b.name, ({ path, kind }) => {
+      // The direct difference also knows the other name of a file that one side moved.
+      const file = this.comparison?.filesDirect.find((file) => file.path === path || file.oldPath === path);
+      const status = kind === 'deletedInA' ? 'A' : kind === 'deletedInB' ? 'D' : 'M';
+      this.openDiff(a.hash, b.hash, [a.name, b.name], file ?? { path, status });
+    });
   }
 
   /** Marks the commits that make the same change on both sides. They are found after the comparison. */
@@ -230,17 +247,26 @@ export class CompareView {
     this.stale = false;
     this.request++;
     this.result.hidden = true;
+    this.conflicts.clear();
     this.comparison = undefined;
     this.search.setComparison(undefined);
     this.renderTickets();
     this.status.hidden = false;
     this.status.textContent = a && b ? S.loading : S.noCommits;
-    if (a && b) this.send({ type: 'compare', id: this.request, a: a.hash, b: b.hash });
+    if (!a || !b) return;
+    this.send({ type: 'compare', id: this.request, a: a.hash, b: b.hash });
+    if (a === b) return;
+    this.conflicts.say(S.checkingMerge);
+    this.send({ type: 'conflicts', id: this.request, a: a.hash, b: b.hash });
   }
 
   private chooseMode(): void {
     this.modes[this.filesOnly ? 'filesOnly' : 'all'] = this.mode.value as Mode;
     this.renderFiles();
+  }
+
+  private openDiff(from: string, to: string, labels: [string, string], { path, oldPath, status }: Pick<ChangedFile, 'path' | 'oldPath' | 'status'>): void {
+    this.send({ type: 'openDiff', from, to, path, status, labels, ...(oldPath && { oldPath }) });
   }
 
   private renderFiles(): void {
@@ -250,8 +276,7 @@ export class CompareView {
     this.mode.value = direct ? 'direct' : 'base';
     const from = direct ? comparison.a : comparison.mergeBase!;
     const labels: [string, string] = [direct ? this.name(this.sideA) : from.slice(0, 7), this.name(this.sideB)];
-    const open = ({ path, oldPath, status }: ChangedFile) =>
-      this.send({ type: 'openDiff', from, to: comparison.b, path, status, labels, ...(oldPath && { oldPath }) });
+    const open = (file: ChangedFile) => this.openDiff(from, comparison.b, labels, file);
     this.files.replaceChildren(fileList(direct ? comparison.filesDirect : comparison.filesSinceBase, open));
   }
 }
