@@ -15,7 +15,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const history = new HistoryView(context.extensionUri, repositories);
 
   const show = (request: ShowRequest) => {
-    panel ??= new Panel(context.extensionUri, repositories, account, () => (panel = undefined));
+    panel ??= new Panel(context.extensionUri, repositories, account, context.workspaceState, () => (panel = undefined));
     panel.show(request);
   };
 

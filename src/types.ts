@@ -57,10 +57,28 @@ export interface RepoState {
   stashes: number;
 }
 
-export interface SearchOptions {
+/** Limits a search to some commits and files. Several files or authors mean any of them. */
+export interface SearchFilters {
+  /** Folders, files or patterns such as *.ts. */
+  files?: string[];
+  /** Parts of a name or an email address. */
+  authors?: string[];
+  /** Author dates in seconds since the epoch: from "since" on and before "until". */
+  since?: number;
+  until?: number;
+}
+
+export interface SearchOptions extends SearchFilters {
   query: string;
   /** 'commit' looks at the message, the author and the commit id. */
   scope: 'content' | 'commit';
+  matchCase: boolean;
+  wholeWord: boolean;
+}
+
+/** A search as it was typed. */
+export interface RecentSearch {
+  text: string;
   matchCase: boolean;
   wholeWord: boolean;
 }
@@ -212,6 +230,8 @@ export type ToWebview =
   | { type: 'commits'; commits: Commit[] }
   | { type: 'graphDone'; truncated: boolean }
   | { type: 'show'; view: View; search?: string }
+  /** The last searches, newest first. */
+  | { type: 'recent'; searches: RecentSearch[] }
   | { type: 'hits'; id: number; hits: Hit[] }
   | { type: 'searchDone'; id: number; presence: Presence | null; error?: string }
   | { type: 'detail'; detail: CommitDetail }
@@ -227,7 +247,10 @@ export type FromWebview =
   | { type: 'action'; action: ToolbarAction }
   /** Ids of the branches to show and search. Empty for everything. */
   | { type: 'filter'; refs: string[] }
-  | { type: 'search'; id: number; options: SearchOptions }
+  /** Starts a search. The text is what was typed. */
+  | { type: 'search'; id: number; options: SearchOptions; text: string }
+  /** Removes a recent search, or all of them. */
+  | { type: 'forget'; text?: string }
   | { type: 'cancelSearch' }
   | { type: 'detail'; hash: string }
   /** Asks which branches and tags contain a commit. */

@@ -1,13 +1,15 @@
-import { CODE_PREFIX, matcher, parseInput } from '../matcher.ts';
-import type { Commit, CommitDetail, Containing, FromWebview, Hit, SearchOptions, TicketRange, ToWebview, View } from '../types.ts';
+import { CODE_PREFIX, isLimited, isSearchable, parseInput, type SearchInput } from '../input.ts';
+import { matcher } from '../matcher.ts';
+import type { Commit, CommitDetail, Containing, FromWebview, Hit, SearchFilters, SearchOptions, TicketRange, ToWebview, View } from '../types.ts';
 import { CompareView } from './compareView.ts';
 import { DetailView } from './detailView.ts';
-import { S, format, h } from './dom.ts';
+import { S, day, format, h } from './dom.ts';
 import { BranchFilter } from './branchFilter.ts';
 import { GraphView } from './graphView.ts';
 import { HitsView } from './hitsView.ts';
 import { hasJira, setJira, setNames } from './tickets.ts';
 import { rangeContent } from './rangeView.ts';
+import { SearchList } from './searchList.ts';
 import { Toolbar } from './toolbar.ts';
 
 declare function acquireVsCodeApi(): {
@@ -73,9 +75,22 @@ const filter = new BranchFilter((refs) => {
   rerun();
 });
 const toolbar = new Toolbar((action) => send({ type: 'action', action }));
-const form = h('form', { role: 'search' }, query, matchCase, wholeWord, submit);
+const searchList = new SearchList(query, {
+  authors: () => graph.authors(),
+  edited: () => queryChanged(),
+  search: ({ text, ...options }) => {
+    query.value = text;
+    matchCase.ariaPressed = String(options.matchCase);
+    wholeWord.ariaPressed = String(options.wholeWord);
+    startSearch();
+  },
+  forget: (text) => send({ type: 'forget', text }),
+});
+const form = h('form', { role: 'search' }, h('div', { className: 'search-field' }, query, searchList.element), matchCase, wholeWord, submit);
 const detailSplitter = splitter();
 const notice = h('div', { className: 'notice', role: 'status', hidden: true });
+/** Says what the search is limited to, or why it did not start. */
+const limits = h('div', { className: 'notice', role: 'status', hidden: true });
 const errorBar = h('div', { className: 'notice error', role: 'alert', hidden: true });
 
 form.addEventListener('submit', (event) => {
@@ -84,10 +99,7 @@ form.addEventListener('submit', (event) => {
   else if (view === 'graph' && search && !search.running && sameOptions(search.options, readOptions())) jump(1);
   else startSearch();
 });
-query.addEventListener('input', () => {
-  updateSubmit();
-  if (!readOptions().query) clearSearch();
-});
+query.addEventListener('input', () => queryChanged());
 
 document.body.append(
   toolbar.element,
@@ -103,6 +115,7 @@ document.body.append(
   ),
   errorBar,
   notice,
+  limits,
   h('main', {}, h('div', { className: 'views' }, graph.element, hits.element, compare.element), detailSplitter, detail.element),
 );
 showView('graph');
@@ -143,6 +156,7 @@ function showView(next: View): void {
   renderDetail();
   if (view === 'graph') graph.select(selected?.commit.hash, true);
   filter.element.hidden = isComparison;
+  renderLimits();
   updateNavigation();
 }
 
@@ -205,7 +219,7 @@ function renderDetail(): void {
 
 // Search
 
-function readOptions(): SearchOptions {
+function readOptions(): SearchInput & SearchOptions {
   return {
     ...parseInput(query.value),
     matchCase: matchCase.ariaPressed === 'true',
@@ -214,13 +228,16 @@ function readOptions(): SearchOptions {
 }
 
 function sameOptions(a: SearchOptions, b: SearchOptions): boolean {
-  return a.query === b.query && a.scope === b.scope && a.matchCase === b.matchCase && a.wholeWord === b.wholeWord;
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Searches in the graph if it is open, and otherwise in the list of hits. */
 function startSearch(): void {
   const options = readOptions();
-  if (!options.query || !root) return;
+  searchList.close();
+  if (options.invalid !== undefined) clearSearch();
+  renderLimits(options.invalid);
+  if (!isSearchable(options) || !root) return;
   search = { id: ++searches, options, pattern: matcher(options), hits: new Map(), running: true };
   hits.start(options.query, search.pattern, options.scope === 'content');
   graph.setHits(search.hits, search.pattern);
@@ -228,7 +245,41 @@ function startSearch(): void {
   renderDetail();
   updateSubmit();
   showView(view === 'graph' ? 'graph' : 'hits');
-  send({ type: 'search', id: search.id, options });
+  send({ type: 'search', id: search.id, options, text: query.value.trim() });
+}
+
+function queryChanged(): void {
+  const { query, invalid, ...options } = readOptions();
+  // An unfinished filter leaves the hits of the last search in place.
+  if (!query && invalid === undefined && !isLimited(options)) clearSearch();
+  updateSubmit();
+  renderLimits();
+}
+
+function renderLimits(invalidDate?: string): void {
+  const isShown = view === 'graph' || view === 'hits';
+  const isError = invalidDate !== undefined;
+  limits.classList.toggle('error', isError);
+  limits.hidden = !isShown || !(isError || (search && isLimited(search.options)));
+  if (limits.hidden) return;
+  // The values are marked, so that they stand out in the translated sentence.
+  const text = isError ? format(S.badDate, `\0${invalidDate}\0`) : format(S.limitedTo, describeLimits(search!.options));
+  limits.replaceChildren(...text.split('\0').map((part, i) => (i % 2 ? h('strong', {}, part) : part)));
+}
+
+/** The filters in words, with \0 around the values. */
+function describeLimits({ files, authors, since, until }: SearchFilters): string {
+  const list = (type: 'conjunction' | 'disjunction', items: string[]) => new Intl.ListFormat(document.documentElement.lang, { type }).format(items);
+  const marked = (items: string[]) => list('disjunction', items.map((item) => `\0${item}\0`));
+  const parts: string[] = [];
+  if (files) parts.push(marked(files));
+  if (authors) parts.push(format(S.commitsBy, marked(authors)));
+  const from = since !== undefined && `\0${day(since)}\0`;
+  const to = until !== undefined && `\0${day(until - 1)}\0`;
+  if (from && to) parts.push(format(S.periodBetween, from, to));
+  else if (from) parts.push(format(S.periodFrom, from));
+  else if (to) parts.push(format(S.periodUntil, to));
+  return list('conjunction', parts);
 }
 
 /** Repeats the search after an option was changed. */
@@ -261,6 +312,7 @@ function stopSearch(message = ''): void {
 function clearSearch(): void {
   if (search?.running) send({ type: 'cancelSearch' });
   search = undefined;
+  renderLimits();
   hits.reset();
   graph.setHits(undefined);
   views.hits.tab.textContent = S.hits;
@@ -346,7 +398,11 @@ function receive(message: ToWebview): void {
       } else if (message.view === 'hits') {
         query.value ||= CODE_PREFIX;
         query.focus();
+        searchList.open();
       }
+      return;
+    case 'recent':
+      searchList.setRecent(message.searches);
       return;
     case 'hits':
       if (message.id !== search?.id || !search.running) return;
@@ -364,7 +420,7 @@ function receive(message: ToWebview): void {
         hits.stop(message.error);
         if (view === 'graph') receive({ type: 'error', message: message.error });
       } else {
-        hits.done(message.presence, filter.active);
+        hits.done(message.presence, filter.active, isLimited(search.options));
         if (view === 'graph' && !graph.hitPosition().at) jump(1);
       }
       renderDetail();

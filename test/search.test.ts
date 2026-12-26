@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseInput } from '../src/matcher.ts';
+import { isSearchable, parseInput } from '../src/input.ts';
 import { parsePath } from '../src/patch.ts';
 import { findPresence, searchHistory } from '../src/search.ts';
 import type { Hit, SearchOptions } from '../src/types.ts';
@@ -165,4 +165,101 @@ test('reads the code: prefix', () => {
   assert.deepEqual(parseInput('Code: foo bar '), { scope: 'content', query: 'foo bar' });
   assert.deepEqual(parseInput('code:'), { scope: 'content', query: '' });
   assert.deepEqual(parseInput('encode:x'), { scope: 'commit', query: 'encode:x' });
+});
+
+test('reads filters in front of code: and leaves the rest literal', () => {
+  assert.deepEqual(parseInput('file:src/ Author:"Ben Vogt" code:a file:b "c"'), { scope: 'content', query: 'a file:b "c"', files: ['src/'], authors: ['Ben Vogt'] });
+  assert.deepEqual(parseInput('file:*.ts file:*.js'), { scope: 'commit', query: '', files: ['*.ts', '*.js'] });
+  assert.deepEqual(parseInput('fix  the author:Ben login'), { scope: 'commit', query: 'fix  the login', authors: ['Ben'] });
+  assert.deepEqual(parseInput('fix code:x'), { scope: 'commit', query: 'fix code:x' });
+  assert.deepEqual(parseInput('author: profile:x'), { scope: 'commit', query: 'profile:x' });
+});
+
+test('reads years, months and days', () => {
+  const seconds = (...date: [number, number, number]) => new Date(...date).getTime() / 1000;
+  const period = (text: string) => {
+    const { since, until } = parseInput(`since:${text} until:${text}`);
+    return [since, until];
+  };
+  assert.deepEqual(period('2025'), [seconds(2025, 0, 1), seconds(2026, 0, 1)]);
+  assert.deepEqual(period('2025-12'), [seconds(2025, 11, 1), seconds(2026, 0, 1)]);
+  assert.deepEqual(period('2024-02-29'), [seconds(2024, 1, 29), seconds(2024, 2, 1)]);
+  for (const text of ['2025-02-29', '2025-13', '2025-0', 'yesterday']) assert.equal(parseInput(`since:${text}`).invalid, text);
+});
+
+test('knows when there is something to search for', () => {
+  for (const text of ['x', 'code:x', 'author:Ben', 'until:2025']) assert.ok(isSearchable(parseInput(text)), text);
+  for (const text of ['', 'code:', 'file:src/ code:', 'author:', 'since:soon x']) assert.ok(!isSearchable(parseInput(text)), text);
+});
+
+test('can be limited to files', async (t) => {
+  const repo = new TestRepo(t);
+  repo.commit('add', { 'src/a.ts': 'needle\n', 'src/deep/B.TS': 'needle\n', 'lib/src/c.js': 'needle\n', 'src/[id].ts': 'needle\n', 'src/i.ts': 'needle\n' });
+  const paths = async (...files: string[]) => (await find(repo, 'needle', { files })).flatMap((hit) => hit.files.map((file) => file.path)).sort();
+  assert.deepEqual(await paths('src/deep/'), ['src/deep/B.TS']);
+  assert.deepEqual(await paths('src/deep'), ['src/deep/B.TS']);
+  assert.deepEqual(await paths('./src/a.ts'), ['src/a.ts']);
+  assert.deepEqual(await paths('src\\a.ts'), ['src/a.ts']);
+  assert.deepEqual(await paths('src/*.ts'), ['src/[id].ts', 'src/a.ts', 'src/i.ts']);
+  assert.deepEqual(await paths('*.ts'), ['src/[id].ts', 'src/a.ts', 'src/deep/B.TS', 'src/i.ts']);
+  assert.deepEqual(await paths('src/[id].ts'), ['src/[id].ts']);
+  assert.deepEqual(await paths('src').then((all) => all.length), 5);
+  assert.deepEqual(await paths('c.js', 'a.ts'), ['lib/src/c.js', 'src/a.ts']);
+  assert.deepEqual(await paths('nowhere/'), []);
+  const presence = (files: string[]) => findPresence(repo.git, { query: 'needle', scope: 'content', matchCase: false, wholeWord: false, files });
+  assert.deepEqual(await presence(['*.js']), { files: 1, lines: 1 });
+  assert.deepEqual(await presence(['nowhere/']), { files: 0, lines: 0 });
+});
+
+test('counts only the chosen files when a word moves out of them', async (t) => {
+  const repo = new TestRepo(t);
+  repo.commit('add', { 'src/a.txt': 'one\nneedle\n', 'lib/b.txt': 'two\n' });
+  repo.commit('move', { 'src/a.txt': 'one\n', 'lib/b.txt': 'two\nneedle\n' });
+  assert.deepEqual(brief(await find(repo, 'needle', { files: ['src/'] })), ['move: removed +0 -1', 'add: added +1 -0']);
+});
+
+test('finds a change in chosen files that a merge threw away', async (t) => {
+  const repo = new TestRepo(t);
+  repo.commit('root', { 'a.txt': 'a\n' });
+  repo.run('switch', '-q', '-c', 'side');
+  repo.commit('on side', { 'a.txt': 'needle\n' });
+  repo.run('switch', '-q', 'main');
+  repo.commit('on main', { 'b.txt': 'b\n' });
+  repo.run('merge', '-q', '-s', 'ours', '-m', 'merge', 'side');
+  repo.run('branch', '-D', 'side');
+  assert.deepEqual(brief(await find(repo, 'needle', { files: ['a.txt'] })), ['on side: added +1 -0']);
+  const commits = await find(repo, '', { scope: 'commit', files: ['a.txt'] });
+  assert.ok(commits.some((hit) => hit.commit.subject === 'on side'));
+});
+
+test('can be limited to authors, in any case', async (t) => {
+  const repo = new TestRepo(t);
+  const by = (author: string, message: string, text: string) => {
+    repo.write({ 'a.txt': text });
+    repo.run('add', '-A');
+    repo.run('commit', '-q', `--author=${author}`, '-m', message);
+  };
+  by('Jörg Öz <joerg@example.com>', 'one', 'needle\n');
+  by('Ben (Vogt) <ben@example.com>', 'two', 'needle needle\n');
+  repo.run('config', 'grep.patternType', 'fixed');
+  const subjects = async (authors: string[], options: Partial<SearchOptions> = {}) => (await find(repo, 'needle', { authors, ...options })).map((hit) => hit.commit.subject);
+  assert.deepEqual(await subjects(['jÖRG ö']), ['one']);
+  assert.deepEqual(await subjects(['ben (v'], { matchCase: true }), ['two']);
+  assert.deepEqual(await subjects(['BEN@example'], { wholeWord: true }), ['two']);
+  assert.deepEqual(await subjects(['ben', 'jörg']), ['two', 'one']);
+  assert.deepEqual(await subjects(['b.n']), []);
+  assert.deepEqual((await find(repo, '', { scope: 'commit', authors: ['ben'] })).map((hit) => hit.commit.subject), ['two']);
+});
+
+test('can be limited to a period of the author date', async (t) => {
+  const repo = new TestRepo(t);
+  repo.commit('one', { 'a.txt': 'needle\n' });
+  repo.commit('two', { 'a.txt': 'needle needle\n' });
+  repo.commit('three', { 'a.txt': 'needle needle needle\n' });
+  const [, two] = await find(repo, 'needle');
+  const { date } = two!.commit;
+  // Rewriting a commit only changes the committer date.
+  repo.run('commit', '-q', '--amend', '--no-edit');
+  assert.deepEqual(brief(await find(repo, 'needle', { since: date, until: date + 1 })), ['two: added +2 -1']);
+  assert.deepEqual((await find(repo, '', { scope: 'commit', until: date })).map((hit) => hit.commit.subject), ['one']);
 });

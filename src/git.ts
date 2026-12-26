@@ -21,6 +21,8 @@ export interface RunOptions {
   signal?: AbortSignal;
   /** Exit codes other than 0 that are not a failure. */
   okCodes?: number[];
+  /** Reads paths as pathspecs with magic such as ":(glob)" instead of literally. */
+  pathspecs?: boolean;
 }
 
 /** Runs git in one repository. */
@@ -34,11 +36,11 @@ export class Git {
   }
 
   /** Streams stdout, decoded as UTF-8. Aborting stops git and rejects. */
-  stream(args: string[], onText: (text: string) => void, { signal, okCodes = [] }: RunOptions = {}): Promise<number> {
+  stream(args: string[], onText: (text: string) => void, { signal, okCodes = [], pathspecs = false }: RunOptions = {}): Promise<number> {
     return new Promise((resolve, reject) => {
       const child = spawn(this.binary, [...CONFIG.flatMap((c) => ['-c', c]), ...args], {
         cwd: this.root,
-        env: { ...process.env, LC_ALL: LOCALE, GIT_OPTIONAL_LOCKS: '0', GIT_PAGER: 'cat', GIT_LITERAL_PATHSPECS: '1' },
+        env: { ...process.env, LC_ALL: LOCALE, GIT_OPTIONAL_LOCKS: '0', GIT_PAGER: 'cat', GIT_LITERAL_PATHSPECS: pathspecs ? '0' : '1' },
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true,
         signal,

@@ -3,7 +3,7 @@
 A VS Code extension for exploring the history of a Git repository.
 
 - **Graph:** the commits of all branches, remotes and tags, with date, author and commit ID. It can be limited to some branches and updates itself when a branch moves. A search started here marks the hits and jumps between them.
-- **History search:** type `code:` and a word, such as `code:discount`, and see every commit, on any branch, that added it or removed it, with date, author and the affected lines. The summary tells when it was first added, when it was last removed, and whether it is in the checked-out version. Without `code:`, the search looks at message, author and commit ID.
+- **History search:** type `code:` and a word, such as `code:discount`, and see every commit, on any branch, that added it or removed it, with date, author and the affected lines. The summary tells when it was first added, when it was last removed, and whether it is in the checked-out version. Without `code:`, the search looks at message, author and commit ID. It can be [limited to files, authors and dates](#narrowing-the-search).
 - **History of lines and files:** select lines in the editor and see every commit that changed them, listed in the sidebar with the changes. Without a selection, it is the history of the whole file.
 - **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly. *Files* shows only the files that differ.
 - **Fetch, pull and push:** the bar at the top shows the checked-out branch and how many commits are waiting on either side. It also creates branches and stashes changes.
@@ -57,6 +57,22 @@ The numbers on Pull and Push are as of the last fetch.
 | Tag | Check it out, push, delete, copy name |
 
 Noosphere asks before it merges, cherry-picks, reverts, deletes or pushes. It never pushes by force and never deletes anything on a remote. If a merge, cherry-pick or revert stops at a conflict, it can be aborted.
+
+### Narrowing the search
+
+Click into the search field to see all keywords and your last ten searches. Pick with the mouse or with the arrow keys and Enter.
+
+| Keyword | Limits the search to | Examples |
+| --- | --- | --- |
+| `file:` | A folder, a file or a pattern | `file:src/`, `file:search.ts`, `file:*.ts` |
+| `author:` | A part of the name or email address | `author:Ben`, `author:"Ben Vogt"` |
+| `since:`, `until:` | A year, a month or a day, which is included | `since:2026`, `until:2026-01-31` |
+
+The keywords can be combined and stand in front of `code:`, because everything after it is searched literally: `file:src/ author:Ben since:2026-01 code:discount`. They also work without `code:`, for the search in commit messages, and without any text. Several files or several authors mean any of them. A path with a slash starts at the root of the repository, while a name without one is found in every folder. Dates are compared with the author date.
+
+First added, last added and last removed then only refer to what the search covers, which a line above the result names. A word that moved from another folder into the chosen one counts as added there.
+
+Recent searches are kept per workspace on your computer. Remove them with ✕, the Delete key or *Remove all*.
 
 ### Jira links
 
