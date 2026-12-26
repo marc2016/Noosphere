@@ -2,7 +2,7 @@
   "name": "noosphere",
   "displayName": "Noosphere",
   "description": "%description%",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "marc2016",
   "icon": "media/icon.png",
   "private": true,
@@ -25,6 +25,10 @@
       { "command": "noosphere.searchSelection", "category": "Noosphere", "title": "%command.searchSelection%" },
       { "command": "noosphere.compareBranches", "category": "Noosphere", "title": "%command.compare%", "icon": "$(git-compare)" },
       { "command": "noosphere.changedFiles", "category": "Noosphere", "title": "%command.files%", "icon": "$(files)" },
+      { "command": "noosphere.lineHistory", "category": "Noosphere", "title": "%command.lineHistory%" },
+      { "command": "noosphere.fileHistory", "category": "Noosphere", "title": "%command.fileHistory%" },
+      { "command": "noosphere.stopHistory", "category": "Noosphere", "title": "%command.stopHistory%", "icon": "$(stop-circle)" },
+      { "command": "noosphere.closeHistory", "category": "Noosphere", "title": "%command.closeHistory%", "icon": "$(close)" },
       { "command": "noosphere.graph.switch", "category": "Noosphere", "title": "%menu.switch%" },
       { "command": "noosphere.graph.checkoutTag", "category": "Noosphere", "title": "%menu.checkoutTag%" },
       { "command": "noosphere.graph.createBranch", "category": "Noosphere", "title": "%menu.createBranch%" },
@@ -46,11 +50,19 @@
       "scm/title": [
         { "command": "noosphere.open", "when": "scmProvider == git", "group": "navigation" }
       ],
+      "view/title": [
+        { "command": "noosphere.stopHistory", "when": "view == noosphere.history && noosphere.historyRunning", "group": "navigation@1" },
+        { "command": "noosphere.closeHistory", "when": "view == noosphere.history", "group": "navigation@2" }
+      ],
       "editor/context": [
+        { "command": "noosphere.lineHistory", "when": "editorHasSelection && gitOpenRepositoryCount != 0 && resourceScheme =~ /^(file|noosphere)$/", "group": "navigation@98" },
+        { "command": "noosphere.fileHistory", "when": "!editorHasSelection && gitOpenRepositoryCount != 0 && resourceScheme =~ /^(file|noosphere)$/", "group": "navigation@98" },
         { "command": "noosphere.searchSelection", "when": "editorHasSelection", "group": "navigation@99" }
       ],
       "commandPalette": [
         { "command": "noosphere.searchSelection", "when": "editorHasSelection" },
+        { "command": "noosphere.stopHistory", "when": "false" },
+        { "command": "noosphere.closeHistory", "when": "false" },
         { "command": "noosphere.graph.switch", "when": "false" },
         { "command": "noosphere.graph.checkoutTag", "when": "false" },
         { "command": "noosphere.graph.createBranch", "when": "false" },
@@ -89,7 +101,8 @@
     },
     "views": {
       "scm": [
-        { "id": "noosphere.actions", "name": "Noosphere", "icon": "media/icon.svg", "when": "gitOpenRepositoryCount != 0" }
+        { "id": "noosphere.actions", "name": "Noosphere", "icon": "media/icon.svg", "when": "gitOpenRepositoryCount != 0" },
+        { "id": "noosphere.history", "type": "webview", "name": "%view.history%", "icon": "media/icon.svg", "when": "noosphere.history" }
       ]
     },
     "viewsWelcome": [

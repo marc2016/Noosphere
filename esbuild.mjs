@@ -7,6 +7,8 @@ const configs = [
   { ...common, entryPoints: ['src/extension.ts'], outfile: 'dist/extension.js', platform: 'node', format: 'cjs', target: 'node20', external: ['vscode'] },
   { ...common, entryPoints: ['src/webview/main.ts'], outfile: 'dist/webview.js', platform: 'browser', format: 'iife', target: 'es2022' },
   { ...common, entryPoints: ['src/webview/style.css'], outfile: 'dist/webview.css' },
+  { ...common, entryPoints: ['src/webview/history.ts'], outfile: 'dist/history.js', platform: 'browser', format: 'iife', target: 'es2022' },
+  { ...common, entryPoints: ['src/webview/history.css'], outfile: 'dist/history.css' },
 ];
 
 if (process.argv.includes('--watch')) {

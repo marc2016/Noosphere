@@ -138,5 +138,20 @@
   "The branch or its upstream changed in the meantime, so nothing was pulled.": "Der Branch oder sein Upstream hat sich inzwischen geändert, deshalb wurde nichts gepullt.",
   "{0} is up to date.": "{0} ist auf dem neuesten Stand.",
   "{0} is now at the state of {1}.": "{0} ist jetzt auf dem Stand von {1}.",
-  "Both have new commits, so this adds a merge commit.": "Beide haben neue Commits, deshalb entsteht ein Merge-Commit."
+  "Both have new commits, so this adds a merge commit.": "Beide haben neue Commits, deshalb entsteht ein Merge-Commit.",
+  "1 commit": "1 Commit",
+  "No commits found.": "Keine Commits gefunden.",
+  "+{0} more lines": "+{0} weitere Zeilen",
+  "Renamed from {0}": "Umbenannt von {0}",
+  "No changed lines": "Keine geänderten Zeilen",
+  "Merge: both sides had changed these lines": "Merge: Beide Seiten hatten diese Zeilen geändert",
+  "Line History": "Historie der Zeilen",
+  "File History": "Historie der Datei",
+  "{0}, line {1}": "{0}, Zeile {1}",
+  "{0}, lines {1}–{2}": "{0}, Zeilen {1}–{2}",
+  "Open a file to see its history.": "Öffne eine Datei, um ihre Historie zu sehen.",
+  "This file is not in a Git repository.": "Diese Datei liegt in keinem Git-Repository.",
+  "{0} is not committed yet.": "{0} ist noch nicht committet.",
+  "The selected lines are not committed yet.": "Die markierten Zeilen sind noch nicht committet.",
+  "Stopped, so older commits may be missing.": "Angehalten, ältere Commits können fehlen."
 }

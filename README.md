@@ -4,6 +4,7 @@ A VS Code extension for exploring the history of a Git repository.
 
 - **Graph:** the commits of all branches, remotes and tags, with date, author and commit ID. It can be limited to some branches and updates itself when a branch moves. A search started here marks the hits and jumps between them.
 - **History search:** type `code:` and a word, such as `code:discount`, and see every commit, on any branch, that added it or removed it, with date, author and the affected lines. The summary tells when it was first added, when it was last removed, and whether it is in the checked-out version. Without `code:`, the search looks at message, author and commit ID.
+- **History of lines and files:** select lines in the editor and see every commit that changed them, listed in the sidebar with the changes. Without a selection, it is the history of the whole file.
 - **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly. *Files* shows only the files that differ.
 - **Fetch, pull and push:** the bar at the top shows the checked-out branch and how many commits are waiting on either side. It also creates branches and stashes changes.
 - **Actions in the graph:** right-click a commit, branch or tag to switch branches, create branches and tags, merge, cherry-pick, revert, rename, delete or push.
@@ -27,6 +28,8 @@ Open it from the "Noosphere" section or the title bar of the Source Control view
 | `Noosphere: Open Git Graph` | Show the graph |
 | `Noosphere: Search Complete History` | Go to the search |
 | `Noosphere: Search Selection in Git History` | Also in the editor's context menu |
+| `Noosphere: History of These Lines` | Also in the editor's context menu, for the selected lines |
+| `Noosphere: History of This File` | Also in the editor's context menu, when nothing is selected |
 | `Noosphere: Compare Two Branches` | Choose two branches or tags |
 | `Noosphere: Show Changed Files Between Two Branches` | Only the files |
 
@@ -55,6 +58,10 @@ The numbers on Pull and Push are as of the last fetch.
 Noosphere asks before it merges, cherry-picks, reverts, deletes or pushes. It never pushes by force and never deletes anything on a remote. If a merge, cherry-pick or revert stops at a conflict, it can be aborted.
 
 The interface is available in English and German and follows VS Code's display language.
+
+### History of lines and files
+
+The history appears as a section in the Source Control sidebar and starts at the checked-out commit. Click a commit to open the diff of the file, or a changed line to open it there. Renames are followed, and lines that you moved without committing are still found. For a merge of changes from both sides, Git does not show which lines the merge itself changed.
 
 ## What counts as a hit
 

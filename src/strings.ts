@@ -93,6 +93,12 @@ export function webviewStrings() {
     noUpstream: l10n.t('This branch has no upstream to pull from.'),
     detached: l10n.t('No branch'),
     unpublished: l10n.t('no upstream'),
+    oneCommit: l10n.t('1 commit'),
+    noChanges: l10n.t('No commits found.'),
+    moreLines: l10n.t('+{0} more lines'),
+    renamedFrom: l10n.t('Renamed from {0}'),
+    noTextChange: l10n.t('No changed lines'),
+    mergedLines: l10n.t('Merge: both sides had changed these lines'),
     resizeDetail: l10n.t('Resize details'),
   };
 }

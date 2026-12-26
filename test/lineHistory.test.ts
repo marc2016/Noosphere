@@ -64,6 +64,23 @@ test('names a merge whose lines come from both sides', async (t) => {
   assert.deepEqual((await history(repo, 'a.txt', { start: 1, end: 5 })).map((change) => change.commit.subject), ['side', 'root']);
 });
 
+test('leaves out a merge that only brought neighbouring changes to a file together', async (t) => {
+  const repo = new TestRepo(t);
+  repo.commit('root', { 'a.txt': numbers(5) });
+  repo.run('switch', '-q', '-c', 'side');
+  repo.commit('side', { 'a.txt': numbers(5, { 3: 'side' }) });
+  repo.run('switch', '-q', 'main');
+  repo.commit('main', { 'a.txt': numbers(5, { 4: 'main' }) });
+  repo.run('merge', '-q', '--no-commit', '-s', 'ours', 'side');
+  repo.commit('merge', { 'a.txt': numbers(5, { 3: 'side', 4: 'main' }) });
+  assert.deepEqual((await history(repo, 'a.txt')).map((change) => change.commit.subject), ['main', 'side', 'root']);
+  repo.commit('later', { 'a.txt': numbers(5) });
+  repo.run('switch', '-q', 'side');
+  repo.run('merge', '-q', '--no-commit', '-s', 'ours', 'main');
+  repo.commit('own change', { 'a.txt': numbers(5, { 1: 'merged' }) });
+  assert.deepEqual(brief(await history(repo, 'a.txt'))[0], 'own change|M|-1 1|+1 merged');
+});
+
 test('handles binary files and settings of the user', async (t) => {
   const repo = new TestRepo(t);
   repo.run('config', 'diff.renames', 'false');

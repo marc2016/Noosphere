@@ -42,8 +42,12 @@ The history SHALL be shown in a section of the Source Control sidebar that appea
 - **WHEN** the user closes the section
 - **THEN** it disappears from the sidebar until the next history
 
+#### Scenario: Merge in the history of a file
+- **WHEN** a merge only brought together changes to the file from both sides
+- **THEN** it is not listed
+
 #### Scenario: Merge of both sides
-- **WHEN** a merge brought together changes to the lines from both sides
+- **WHEN** a merge brought together changes to the selected lines from both sides
 - **THEN** it is listed and says that both sides changed them
 
 ### Requirement: Open the diff

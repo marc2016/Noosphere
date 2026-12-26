@@ -129,6 +129,17 @@ export interface ChangedFile {
   removed: number | null;
 }
 
+export interface DiffRequest {
+  from: string;
+  to: string;
+  path: string;
+  oldPath?: string;
+  /** Git status letter. A file that was added or deleted has only one side. */
+  status: string;
+  line?: number;
+  labels?: [string, string];
+}
+
 export interface CommitDetail {
   hash: string;
   message: string;
@@ -188,5 +199,17 @@ export type FromWebview =
   | { type: 'cancelSearch' }
   | { type: 'detail'; hash: string }
   | { type: 'compare'; id: number; a: string; b: string }
-  | { type: 'openDiff'; from: string; to: string; path: string; oldPath?: string; status: string; line?: number; labels?: [string, string] }
+  | ({ type: 'openDiff' } & DiffRequest)
   | { type: 'copy'; text: string };
+
+/** Messages of the history in the sidebar. */
+export type ToHistory =
+  /** Text that names the file and the lines, and the full path. */
+  | { type: 'start'; title: string; path: string; ofLines: boolean }
+  | { type: 'changes'; changes: FileChange[] }
+  | { type: 'done'; note: string };
+
+export type FromHistory =
+  | { type: 'ready' }
+  /** Opens the diff of a listed change, at a line of the new version. */
+  | { type: 'open'; index: number; line?: number };

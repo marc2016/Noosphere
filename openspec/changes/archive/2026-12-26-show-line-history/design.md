@@ -21,6 +21,7 @@ See proposal.md for the motivation. Builds on `src/git.ts` and the diff editor o
 
 ## Risks / Trade-offs
 
+- [VS Code decides how high the section is at first, next to its own Changes and Graph] → It can be dragged larger, or the others collapsed.
 - [For a merge that brought together changes of both sides, Git shows no changed lines] → The merge is listed and says so.
 - [Slow in large repositories] → Commits appear as Git finds them, and the search can be stopped.
 - [The list does not follow later edits] → It says which lines it was made for.

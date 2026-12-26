@@ -21,7 +21,7 @@ export async function fileHistory(
   /** For commits in which Git does not name the file. */
   let lastPath = path;
   let change: Omit<FileChange, 'commit'> | undefined;
-  const empty = () => ({ path: lastPath, status: 'M', binary: false, added: 0, removed: 0, lines: [] });
+  const empty = (): Omit<FileChange, 'commit'> => ({ path: lastPath, status: 'M', binary: false, added: 0, removed: 0, lines: [] });
   const reader = new PatchReader({
     line(_, line) {
       change ??= empty();
@@ -39,9 +39,11 @@ export async function fileHistory(
       lastPath = from ?? lastPath;
     },
     commitEnd(commit) {
-      // For lines, Git shows no diff of a merge that brought together changes
-      // from both sides. For files, such a merge has changed nothing itself.
-      if (change || range) onChange({ commit, ...(change ?? empty()) });
+      const found = change ?? empty();
+      // A merge may only have brought together changes from both sides. For
+      // lines, Git lists it without a diff. The file it has not changed itself.
+      const isQuiet = commit.parents.length > 1 && !found.added && !found.removed && !found.binary && !found.oldPath;
+      if (range || (change && !isQuiet)) onChange({ commit, ...found });
       change = undefined;
     },
   });
