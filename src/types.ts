@@ -238,6 +238,8 @@ export type ToWebview =
   | { type: 'containing'; containing: Containing }
   | { type: 'tickets'; id: number; range?: TicketRange; error?: string }
   | { type: 'comparison'; id: number; comparison?: Comparison; error?: string }
+  /** Commits of the comparison that make the same change on both sides, each with its counterpart. */
+  | { type: 'equal'; id: number; equal: Record<string, string> }
   | { type: 'error'; message: string };
 
 export type FromWebview =

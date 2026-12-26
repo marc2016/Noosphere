@@ -48,6 +48,8 @@
   "Base": "Basis",
   "Compare with": "Vergleichen mit",
   "Only in {0} ({1})": "Nur in {0} ({1})",
+  "{0} also in {1}": "{0} auch in {1}",
+  "Same change as {0} in {1}": "Gleiche Änderung wie {0} in {1}",
   "No commits that are missing on the other side.": "Keine Commits, die auf der anderen Seite fehlen.",
   "Changes in {0} since the common ancestor": "Änderungen in {0} seit dem gemeinsamen Vorfahren",
   "Direct difference": "Direkter Unterschied",
