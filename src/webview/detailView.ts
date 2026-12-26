@@ -1,4 +1,5 @@
-import type { ChangedFile, Commit, CommitDetail, FromWebview, Hit, HitFile } from '../types.ts';
+import type { ChangedFile, Commit, CommitDetail, Containing, FromWebview, Hit, HitFile } from '../types.ts';
+import { ContainingView } from './containingView.ts';
 import { S, dayAndTime, format, h, highlight, icon, minute } from './dom.ts';
 import { compactFileList } from './files.ts';
 import { initials, timeAgo, totals } from './summary.ts';
@@ -40,6 +41,7 @@ const ICONS = {
 export class DetailView {
   readonly element = h('aside', { className: 'detail', hidden: true });
   private readonly callbacks: Callbacks;
+  private readonly containing = new ContainingView();
   /** What the user chose for all commits. */
   private moreDetails = false;
   private grouped = true;
@@ -68,7 +70,7 @@ export class DetailView {
     this.resized.disconnect();
   }
 
-  render(commit: Commit, detail: CommitDetail | undefined, hit: Hit | undefined, pattern: RegExp | undefined, range: RangeState): void {
+  render(commit: Commit, detail: CommitDetail | undefined, containing: Containing | undefined, hit: Hit | undefined, pattern: RegExp | undefined, range: RangeState): void {
     const { send, refNames, close } = this.callbacks;
     if (commit.hash !== this.hash) {
       this.hash = commit.hash;
@@ -80,6 +82,7 @@ export class DetailView {
     const marks = hit?.kind === 'commit' ? pattern : undefined;
     const tickets = ticketsIn([detail?.message ?? commit.subject, ...refNames(commit.hash)]);
     requestNames(tickets, (keys) => send({ type: 'names', keys }));
+    this.containing.update(commit.hash, containing);
     const { scrollTop } = this.element;
     this.resized.disconnect();
     this.element.hidden = false;
@@ -109,6 +112,7 @@ export class DetailView {
             ),
           ]
         : []),
+      this.containing.element,
       ...(detail && hit?.files.length ? this.matches(detail, hit, pattern!) : []),
       ...(detail ? this.files(commit, detail) : [h('p', { className: 'placeholder' }, S.loading)]),
     );

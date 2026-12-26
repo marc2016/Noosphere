@@ -141,6 +141,16 @@ main { flex: 1; display: flex; min-height: 0; }
 .detail > .placeholder { padding: 12px 0 0; }
 .close { float: right; margin: -4px -4px 0 8px; }
 
+/* Branches and tags that contain the commit */
+.containing { --lane-color: var(--lane-0); margin: 12px 0; }
+.containing-row { display: flex; gap: 7px; margin: 6px 0; line-height: 20px; }
+.containing-row > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.containing-row > div { min-width: 0; }
+.containing-row .ref { display: inline-block; box-sizing: border-box; max-width: 100%; vertical-align: middle; }
+.containing-row h4 { margin: 8px 0 4px; color: var(--muted); font-weight: 400; }
+.containing-row p { margin: 6px 0 0; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
 /* Lists */
 .list { flex: 1; min-height: 0; overflow: auto; outline: none; }
 .list-content { position: relative; overflow: hidden; }
