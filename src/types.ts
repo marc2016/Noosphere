@@ -155,6 +155,16 @@ export interface CommitDetail {
   files: ChangedFile[];
 }
 
+/** Names of the branches and tags whose history includes a commit. */
+export interface Containing {
+  hash: string;
+  /** The checked-out branch comes first. */
+  branches: string[];
+  remotes: string[];
+  /** The oldest comes first. */
+  tags: string[];
+}
+
 export interface Comparison {
   /** Commit ids of the two sides. */
   a: string;
