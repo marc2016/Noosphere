@@ -34,7 +34,10 @@ let view: View = 'graph';
 
 const graph = new GraphView((commit, clicked) => choose(commit, 'graph', clicked));
 const hits = new HitsView((hit, clicked) => choose(hit.commit, 'hits', clicked));
-const compare = new CompareView(send, (commit, clicked) => choose(commit, 'compare', clicked), (a, b) => showRange(a, b));
+const compare = new CompareView(send, (commit, clicked) => choose(commit, 'compare', clicked), (a, b) => showRange(a, b), () => {
+  renderDetail();
+  updateSubmit();
+});
 const detail = new DetailView({
   send,
   hasCommit: (hash) => graph.commit(hash) !== undefined,
@@ -95,7 +98,11 @@ const errorBar = h('div', { className: 'notice error', role: 'alert', hidden: tr
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (search?.running && sameOptions(search.options, readOptions())) stopSearch();
+  const shown = shownSearch();
+  if (shown?.running && sameOptions(shown.options, readOptions())) {
+    if (view === 'compare') compare.search.clear();
+    else stopSearch();
+  }
   else if (view === 'graph' && search && !search.running && sameOptions(search.options, readOptions())) jump(1);
   else startSearch();
 });
@@ -157,7 +164,7 @@ function showView(next: View): void {
   if (view === 'graph') graph.select(selected?.commit.hash, true);
   filter.element.hidden = isComparison;
   renderLimits();
-  updateNavigation();
+  updateSubmit();
 }
 
 // Selected commit
@@ -212,12 +219,20 @@ function renderDetail(): void {
     const { result, error } = range;
     const swap = () => result && showRange(result.to, result.from);
     detail.show(rangeContent(result, error, { send, openCommit, hasCommit: (hash) => graph.commit(hash) !== undefined, close: () => deselect(), swap }));
-  } else if (selected && view !== 'files') detail.render(selected.commit, selected.detail, selected.containing, search?.hits.get(selected.commit.hash), search?.pattern, { start: rangeStart, open: !!range });
-  else detail.clear();
+  } else if (selected && view !== 'files') {
+    const { hash } = selected.commit;
+    const hit = view === 'compare' ? compare.search.hit(hash) : search?.hits.get(hash);
+    detail.render(selected.commit, selected.detail, selected.containing, hit, shownSearch()?.pattern, { start: rangeStart, open: !!range });
+  } else detail.clear();
   detailSplitter.hidden = detail.element.hidden;
 }
 
 // Search
+
+/** The comparison has a search of its own. The graph and the hits share one. */
+function shownSearch(): { options: SearchOptions; pattern: RegExp; running: boolean } | undefined {
+  return view === 'compare' ? compare.search.current : search;
+}
 
 function readOptions(): SearchInput & SearchOptions {
   return {
@@ -231,13 +246,18 @@ function sameOptions(a: SearchOptions, b: SearchOptions): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Searches in the graph if it is open, and otherwise in the list of hits. */
+/** Searches in the graph or the comparison if it is open, and otherwise in the list of hits. */
 function startSearch(): void {
   const options = readOptions();
   searchList.close();
   if (options.invalid !== undefined) clearSearch();
   renderLimits(options.invalid);
   if (!isSearchable(options) || !root) return;
+  if (view === 'compare') {
+    compare.search.start(options, query.value.trim());
+    renderLimits();
+    return;
+  }
   search = { id: ++searches, options, pattern: matcher(options), hits: new Map(), running: true };
   hits.start(options.query, search.pattern, options.scope === 'content');
   graph.setHits(search.hits, search.pattern);
@@ -257,13 +277,13 @@ function queryChanged(): void {
 }
 
 function renderLimits(invalidDate?: string): void {
-  const isShown = view === 'graph' || view === 'hits';
+  const shown = view === 'files' ? undefined : shownSearch();
   const isError = invalidDate !== undefined;
   limits.classList.toggle('error', isError);
-  limits.hidden = !isShown || !(isError || (search && isLimited(search.options)));
+  limits.hidden = view === 'files' || !(isError || (shown && isLimited(shown.options)));
   if (limits.hidden) return;
   // The values are marked, so that they stand out in the translated sentence.
-  const text = isError ? format(S.badDate, `\0${invalidDate}\0`) : format(S.limitedTo, describeLimits(search!.options));
+  const text = isError ? format(S.badDate, `\0${invalidDate}\0`) : format(S.limitedTo, describeLimits(shown!.options));
   limits.replaceChildren(...text.split('\0').map((part, i) => (i % 2 ? h('strong', {}, part) : part)));
 }
 
@@ -284,7 +304,7 @@ function describeLimits({ files, authors, since, until }: SearchFilters): string
 
 /** Repeats the search after an option was changed. */
 function rerun(): void {
-  if (search) startSearch();
+  if (shownSearch()) startSearch();
 }
 
 /** Goes to the next hit in the graph. */
@@ -312,6 +332,7 @@ function stopSearch(message = ''): void {
 function clearSearch(): void {
   if (search?.running) send({ type: 'cancelSearch' });
   search = undefined;
+  compare.search.clear();
   renderLimits();
   hits.reset();
   graph.setHits(undefined);
@@ -322,7 +343,8 @@ function clearSearch(): void {
 
 function updateSubmit(): void {
   updateNavigation();
-  submit.textContent = search?.running && sameOptions(search.options, readOptions()) ? S.cancel : S.search;
+  const shown = shownSearch();
+  submit.textContent = shown?.running && sameOptions(shown.options, readOptions()) ? S.cancel : S.search;
 }
 
 // Messages from the extension
@@ -448,6 +470,9 @@ function receive(message: ToWebview): void {
       return;
     case 'comparison':
       compare.show(message.id, message.comparison, message.error);
+      return;
+    case 'sides':
+      compare.search.show(message.id, message.result, message.error);
       return;
     case 'equal':
       compare.showEqual(message.id, message.equal);

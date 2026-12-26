@@ -146,6 +146,16 @@ export function webviewStrings() {
     periodUntil: l10n.t('the time up to {0}'),
     periodBetween: l10n.t('the time from {0} to {1}'),
     badDate: l10n.t('{0} is not a date. Type a year, a month or a day, such as 2026, 2026-01 or 2026-01-31.'),
+    searchingSides: l10n.t('Searching…'),
+    inSide: l10n.t('In {0}'),
+    absentOnSide: l10n.t('Does not occur'),
+    occurrences: l10n.t({ message: '{0} in {1}', comment: ['Such as "3 lines in 2 files"'] }),
+    oneLine: l10n.t('1 line'),
+    lineCount: l10n.t('{0} lines'),
+    oneFile: l10n.t('1 file'),
+    fileCount: l10n.t('{0} files'),
+    unchangedOnSides: l10n.t('No commit on either side changed how often this occurs.'),
+    onlyInFound: l10n.t('Only in {0} ({1} of {2})'),
     resizeDetail: l10n.t('Resize details'),
   };
 }

@@ -133,10 +133,23 @@ export interface FileChange {
   lines: HitLine[];
 }
 
-/** Where the word stands in the checked-out commit. */
+/** How often the word occurs in the files of a commit. */
 export interface Presence {
   files: number;
   lines: number;
+}
+
+/** What a search found on one side of a comparison. */
+export interface SideHits {
+  /** Missing for a search of commits. */
+  presence: Presence | null;
+  /** Commits that the other side does not have, newest first. */
+  hits: Hit[];
+}
+
+export interface SidesResult {
+  a: SideHits;
+  b: SideHits;
 }
 
 export interface ChangedFile {
@@ -238,6 +251,7 @@ export type ToWebview =
   | { type: 'containing'; containing: Containing }
   | { type: 'tickets'; id: number; range?: TicketRange; error?: string }
   | { type: 'comparison'; id: number; comparison?: Comparison; error?: string }
+  | { type: 'sides'; id: number; result?: SidesResult; error?: string }
   /** Commits of the comparison that make the same change on both sides, each with its counterpart. */
   | { type: 'equal'; id: number; equal: Record<string, string> }
   | { type: 'error'; message: string };
@@ -263,6 +277,9 @@ export type FromWebview =
   | { type: 'names'; keys: string[] }
   | { type: 'connectJira' }
   | { type: 'compare'; id: number; a: string; b: string }
+  /** Searches both sides of a comparison. The text is what was typed, and missing when a search is repeated. */
+  | { type: 'searchSides'; id: number; options: SearchOptions; a: string; b: string; text?: string }
+  | { type: 'cancelSides' }
   | ({ type: 'openDiff' } & DiffRequest)
   | { type: 'copy'; text: string };
 

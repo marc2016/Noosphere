@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { searchSides } from './compareSearch.ts';
 import { openDiff } from './content.ts';
 import { loadContaining } from './contains.ts';
 import type { Git } from './git.ts';
@@ -39,6 +40,7 @@ export class Panel implements vscode.Disposable {
   private pendingShow: ShowRequest | undefined;
   private graphRun: AbortController | undefined;
   private searchRun: AbortController | undefined;
+  private sidesRun: AbortController | undefined;
   private containingRun: AbortController | undefined;
   private equalRun: AbortController | undefined;
   private refreshTimer: NodeJS.Timeout | undefined;
@@ -161,11 +163,9 @@ export class Panel implements vscode.Disposable {
       case 'filter':
         this.filter = message.refs;
         return this.loadGraph();
-      case 'search': {
-        const { matchCase, wholeWord } = message.options;
-        this.setRecent(remember(this.recent, { text: message.text, matchCase, wholeWord }));
+      case 'search':
+        this.remember(message.text, message.options);
         return this.search(message.id, message.options);
-      }
       case 'forget':
         this.setRecent(message.text === undefined ? [] : forget(this.recent, message.text));
         return;
@@ -195,6 +195,12 @@ export class Panel implements vscode.Disposable {
         if (!run.signal.aborted) this.post({ type: 'equal', id: message.id, equal: await findEqual(git, message.a, message.b, run.signal) });
         return;
       }
+      case 'searchSides':
+        if (message.text !== undefined) this.remember(message.text, message.options);
+        return this.searchSides(message.id, message.options, message.a, message.b);
+      case 'cancelSides':
+        this.sidesRun?.abort();
+        return;
       case 'tickets':
         try {
           const site = this.jira;
@@ -234,6 +240,7 @@ export class Panel implements vscode.Disposable {
 
   private selectRepo(root: string): void {
     this.searchRun?.abort();
+    this.sidesRun?.abort();
     this.containingRun?.abort();
     this.equalRun?.abort();
     this.root = root;
@@ -296,6 +303,10 @@ export class Panel implements vscode.Disposable {
     return this.storage.get(RECENT_KEY, []);
   }
 
+  private remember(text: string, { matchCase, wholeWord }: SearchOptions): void {
+    this.setRecent(remember(this.recent, { text, matchCase, wholeWord }));
+  }
+
   private setRecent(searches: RecentSearch[]): void {
     void this.storage.update(RECENT_KEY, searches);
     this.post({ type: 'recent', searches });
@@ -327,12 +338,26 @@ export class Panel implements vscode.Disposable {
     }
   }
 
+  private async searchSides(id: number, options: SearchOptions, a: string, b: string): Promise<void> {
+    this.sidesRun?.abort();
+    const run = (this.sidesRun = new AbortController());
+    try {
+      this.post({ type: 'sides', id, result: await searchSides(this.git, options, a, b, run.signal) });
+    } catch (error) {
+      if (!isAbort(error)) this.post({ type: 'sides', id, error: messageOf(error) });
+    } finally {
+      // If one side failed, the other one is still running.
+      run.abort();
+    }
+  }
+
   dispose(): void {
     clearTimeout(this.refreshTimer);
     this.graphRun?.abort();
     this.containingRun?.abort();
     this.equalRun?.abort();
     this.searchRun?.abort();
+    this.sidesRun?.abort();
     vscode.Disposable.from(...this.subscriptions).dispose();
   }
 }

@@ -347,6 +347,13 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .status-R, .status-C { color: var(--vscode-gitDecoration-renamedResourceForeground); }
 
 /* Compare */
+.compare-search { flex: none; border-top: 1px solid var(--border); background: var(--vscode-sideBarSectionHeader-background, transparent); }
+.compare-search.files-only { display: none; }
+.compare-search .placeholder { padding: 8px 12px; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; }
+.sides .fact { min-width: 0; padding: 8px 12px; }
+.sides .fact + .fact { border-left: 1px solid var(--border); }
+.sides .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compare-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; padding: 10px 12px; }
 .compare-bar label { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--muted); }
 .compare-result { flex: 1; min-height: 0; display: flex; flex-direction: column; }
