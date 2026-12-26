@@ -20,6 +20,8 @@ export class CompareView {
   private readonly commits = h('div', { className: 'compare-commits' });
   private readonly titleA = h('h3');
   private readonly titleB = h('h3');
+  private readonly equalA = h('p', { className: 'meta', hidden: true });
+  private readonly equalB = h('p', { className: 'meta', hidden: true });
   private readonly emptyA = h('p', { className: 'placeholder' }, S.noneOnlyIn);
   private readonly emptyB = h('p', { className: 'placeholder' }, S.noneOnlyIn);
   private readonly mode = h('select', { ariaLabel: S.filesView, onchange: () => this.chooseMode() });
@@ -27,6 +29,9 @@ export class CompareView {
   private readonly files = h('div', { className: 'compare-files' });
   private refs = new Map<string, Ref>();
   private comparison: Comparison | undefined;
+  /** Commits that make the same change on both sides, each with its counterpart. */
+  private equal: Record<string, string> = {};
+  private selected: string | undefined;
   private request = 0;
   private stale = true;
   private visible = false;
@@ -36,17 +41,17 @@ export class CompareView {
 
   constructor(send: (message: FromWebview) => void, onSelect: (commit: Commit, clicked: boolean) => void, showTickets: (a: string, b: string) => void) {
     this.send = send;
-    this.listA = new VirtualList(S.base, 24, commitRow, (commit: Commit, clicked) => {
-      this.listB.select(-1, false);
+    this.listA = new VirtualList(S.base, 24, (commit: Commit) => this.commitRow(commit, this.sideB), (commit: Commit, clicked) => {
+      this.choose(commit, this.listB, this.comparison!.onlyB);
       onSelect(commit, clicked);
     });
-    this.listB = new VirtualList(S.compareWith, 24, commitRow, (commit: Commit, clicked) => {
-      this.listA.select(-1, false);
+    this.listB = new VirtualList(S.compareWith, 24, (commit: Commit) => this.commitRow(commit, this.sideA), (commit: Commit, clicked) => {
+      this.choose(commit, this.listA, this.comparison!.onlyA);
       onSelect(commit, clicked);
     });
     this.commits.append(
-      h('section', {}, this.titleA, this.emptyA, this.listA.element),
-      h('section', {}, this.titleB, this.emptyB, this.listB.element),
+      h('section', {}, this.titleA, this.equalA, this.emptyA, this.listA.element),
+      h('section', {}, this.titleB, this.equalB, this.emptyB, this.listB.element),
     );
     this.result.append(
       this.commits,
@@ -80,6 +85,7 @@ export class CompareView {
   }
 
   clearSelection(): void {
+    this.selected = undefined;
     this.listA.select(-1, false);
     this.listB.select(-1, false);
   }
@@ -109,6 +115,8 @@ export class CompareView {
     this.result.hidden = !comparison;
     this.renderTickets();
     if (!comparison) return;
+    this.equal = {};
+    this.selected = undefined;
     const { onlyA, onlyB, mergeBase } = comparison;
     this.renderTitles(comparison);
     this.emptyA.hidden = !(this.listA.element.hidden = !onlyA.length);
@@ -121,6 +129,13 @@ export class CompareView {
     );
     this.note.textContent = mergeBase ? format(S.commonAncestor, mergeBase.slice(0, 7)) : S.noMergeBase;
     this.renderFiles();
+  }
+
+  /** Marks the commits that make the same change on both sides. They are found after the comparison. */
+  showEqual(id: number, equal: Record<string, string>): void {
+    if (id !== this.request || !this.comparison) return;
+    this.equal = equal;
+    this.update();
   }
 
   /** Draws everything that can hold a ticket again. */
@@ -137,8 +152,36 @@ export class CompareView {
   }
 
   private renderTitles({ onlyA, onlyB }: Comparison): void {
-    this.titleA.replaceChildren(...linked(format(S.onlyIn, this.name(this.sideA), onlyA.length)));
-    this.titleB.replaceChildren(...linked(format(S.onlyIn, this.name(this.sideB), onlyB.length)));
+    const render = (title: HTMLElement, note: HTMLElement, commits: Commit[], side: HTMLSelectElement, other: HTMLSelectElement) => {
+      const equal = commits.filter(({ hash }) => this.equal[hash]).length;
+      title.replaceChildren(...linked(format(S.onlyIn, this.name(side), commits.length - equal)));
+      note.hidden = !equal;
+      note.replaceChildren(h('span', { className: 'equal-mark' }, '='), ' ', ...linked(format(S.equalIn, equal, this.name(other))));
+    };
+    render(this.titleA, this.equalA, onlyA, this.sideA, this.sideB);
+    render(this.titleB, this.equalB, onlyB, this.sideB, this.sideA);
+  }
+
+  /** Selects a commit in one list and points to its counterpart in the other. */
+  private choose(commit: Commit, otherList: VirtualList<Commit>, others: Commit[]): void {
+    this.selected = commit.hash;
+    otherList.select(-1, false);
+    const counterpart = this.equal[commit.hash];
+    if (counterpart) otherList.reveal(others.findIndex(({ hash }) => hash === counterpart));
+  }
+
+  private commitRow(commit: Commit, other: HTMLSelectElement): HTMLElement {
+    const counterpart = this.equal[commit.hash];
+    const label = counterpart && format(S.equalTo, counterpart.slice(0, 7), this.name(other));
+    const pointedTo = !!this.selected && this.equal[this.selected] === commit.hash;
+    return h(
+      'div',
+      { className: `graph-row${counterpart ? ' equal' : ''}${pointedTo ? ' counterpart' : ''}` },
+      h('span', { className: 'subject', title: commit.subject }, ...linked(commit.subject)),
+      label && h('span', { className: 'equal-mark', role: 'img', title: label, ariaLabel: label }, '='),
+      h('span', { className: 'author' }, commit.author),
+      h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
+    );
   }
 
   private name(select: HTMLSelectElement): string {
@@ -188,14 +231,4 @@ function defaults(refs: Ref[]): { a?: string; b?: string } {
 function group(label: string, refs: Ref[], kinds: RefKind[]): HTMLElement | string {
   const options = refs.filter((ref) => kinds.includes(ref.kind)).map((ref) => h('option', { value: ref.id }, ref.name));
   return options.length ? h('optgroup', { label }, ...options) : '';
-}
-
-function commitRow(commit: Commit): HTMLElement {
-  return h(
-    'div',
-    { className: 'graph-row' },
-    h('span', { className: 'subject', title: commit.subject }, ...linked(commit.subject)),
-    h('span', { className: 'author' }, commit.author),
-    h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
-  );
 }

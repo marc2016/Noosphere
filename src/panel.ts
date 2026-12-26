@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { openDiff } from './content.ts';
 import { loadContaining } from './contains.ts';
 import type { Git } from './git.ts';
+import { findEqual } from './equal.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
 import type { JiraSite } from './jira.ts';
 import { siteOf, type JiraAccount } from './jiraAccount.ts';
@@ -39,6 +40,7 @@ export class Panel implements vscode.Disposable {
   private graphRun: AbortController | undefined;
   private searchRun: AbortController | undefined;
   private containingRun: AbortController | undefined;
+  private equalRun: AbortController | undefined;
   private refreshTimer: NodeJS.Timeout | undefined;
   /** Ids of the branches to show and search. Empty for everything. */
   private filter: string[] = [];
@@ -179,13 +181,20 @@ export class Panel implements vscode.Disposable {
         this.post({ type: 'containing', containing: await loadContaining(this.git, message.hash, run.signal) });
         return;
       }
-      case 'compare':
+      case 'compare': {
+        this.equalRun?.abort();
+        const run = (this.equalRun = new AbortController());
+        const { git } = this;
         try {
-          this.post({ type: 'comparison', id: message.id, comparison: await compare(this.git, message.a, message.b) });
+          this.post({ type: 'comparison', id: message.id, comparison: await compare(git, message.a, message.b) });
         } catch (error) {
           this.post({ type: 'comparison', id: message.id, error: messageOf(error) });
+          return;
         }
+        // Reads the changes of many commits, so the lists do not wait for it.
+        if (!run.signal.aborted) this.post({ type: 'equal', id: message.id, equal: await findEqual(git, message.a, message.b, run.signal) });
         return;
+      }
       case 'tickets':
         try {
           const site = this.jira;
@@ -226,6 +235,7 @@ export class Panel implements vscode.Disposable {
   private selectRepo(root: string): void {
     this.searchRun?.abort();
     this.containingRun?.abort();
+    this.equalRun?.abort();
     this.root = root;
     this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
@@ -321,6 +331,7 @@ export class Panel implements vscode.Disposable {
     clearTimeout(this.refreshTimer);
     this.graphRun?.abort();
     this.containingRun?.abort();
+    this.equalRun?.abort();
     this.searchRun?.abort();
     vscode.Disposable.from(...this.subscriptions).dispose();
   }
