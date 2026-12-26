@@ -1,10 +1,7 @@
 import type { RepoState, ToolbarAction } from '../types.ts';
-import { S, format, h } from './dom.ts';
+import { S, format, h, icon } from './dom.ts';
 import { linked } from './tickets.ts';
 
-const SVG = 'http://www.w3.org/2000/svg';
-
-/** Drawn on a grid of 16 by 16. */
 const ICONS: Record<ToolbarAction, string> = {
   fetch: 'M4.5 10.5a3 3 0 0 1-.3-6 4 4 0 0 1 7.6.6 2.7 2.7 0 0 1 .2 5.4M8 7.5v6M5.8 11.4 8 13.6l2.2-2.2',
   pull: 'M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10',
@@ -109,14 +106,4 @@ function offersFor({ branch, upstream, incoming, outgoing, hasCommits, hasRemote
     stash: { hint: S.stashHint, reason: noCommits },
     popStash: { hint: format(S.popHint, stashes), reason: !stashes && S.noStash, count: stashes },
   };
-}
-
-function icon(path: string): Element {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('aria-hidden', 'true');
-  const shape = document.createElementNS(SVG, 'path');
-  shape.setAttribute('d', path);
-  svg.append(shape);
-  return svg;
 }
