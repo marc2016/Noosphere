@@ -33,7 +33,13 @@
   "Parents": "Eltern",
   "Copy commit ID": "Commit-ID kopieren",
   "Matches": "Fundstellen",
-  "Changed files ({0})": "Geänderte Dateien ({0})",
+  "More details": "Mehr Details",
+  "More actions": "Weitere Aktionen",
+  "Copy commit message": "Commit-Nachricht kopieren",
+  "Whole message": "Ganze Nachricht",
+  "Shorten message": "Nachricht kürzen",
+  "Group by folder": "Nach Ordnern gruppieren",
+  "Top level": "Hauptordner",
   "Compared with the first parent": "Verglichen mit dem ersten Eltern-Commit",
   "Branches": "Branches",
   "Remote branches": "Remote-Branches",
@@ -197,5 +203,11 @@
   "the time from {0}": "die Zeit ab {0}",
   "the time up to {0}": "die Zeit bis {0}",
   "the time from {0} to {1}": "die Zeit vom {0} bis {1}",
-  "{0} is not a date. Type a year, a month or a day, such as 2026, 2026-01 or 2026-01-31.": "{0} ist kein Datum. Schreib ein Jahr, einen Monat oder einen Tag, zum Beispiel 2026, 2026-01 oder 2026-01-31."
+  "{0} is not a date. Type a year, a month or a day, such as 2026, 2026-01 or 2026-01-31.": "{0} ist kein Datum. Schreib ein Jahr, einen Monat oder einen Tag, zum Beispiel 2026, 2026-01 oder 2026-01-31.",
+  "First in": "Zuerst in",
+  "Not in any tag yet": "Noch in keinem Tag",
+  "Not on any branch": "Auf keinem Branch",
+  "+{0} more": "+{0} weitere",
+  "More tags": "Weitere Tags",
+  "Show less": "Weniger anzeigen"
 }

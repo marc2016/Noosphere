@@ -1,6 +1,6 @@
 import { CODE_PREFIX, isLimited, isSearchable, parseInput, type SearchInput } from '../input.ts';
 import { matcher } from '../matcher.ts';
-import type { Commit, CommitDetail, FromWebview, Hit, SearchFilters, SearchOptions, TicketRange, ToWebview, View } from '../types.ts';
+import type { Commit, CommitDetail, Containing, FromWebview, Hit, SearchFilters, SearchOptions, TicketRange, ToWebview, View } from '../types.ts';
 import { CompareView } from './compareView.ts';
 import { DetailView } from './detailView.ts';
 import { S, day, format, h } from './dom.ts';
@@ -22,7 +22,7 @@ const send = (message: FromWebview) => vscode.postMessage(message);
 let root: string | undefined;
 /** A running refresh of the graph; the old one stays visible until it is done. */
 let refresh: { start: Extract<ToWebview, { type: 'graphStart' }>; commits: Commit[] } | undefined;
-let selected: { commit: Commit; detail?: CommitDetail } | undefined;
+let selected: { commit: Commit; detail?: CommitDetail; containing?: Containing } | undefined;
 let search: { id: number; options: SearchOptions; pattern: RegExp; hits: Map<string, Hit>; running: boolean } | undefined;
 let searches = 0;
 /** The first commit of a list of tickets, while the second one is still missing. */
@@ -182,6 +182,7 @@ function select(commit: Commit, source?: View): void {
   renderDetail();
   updateNavigation();
   send({ type: 'detail', hash: commit.hash });
+  send({ type: 'containing', hash: commit.hash });
 }
 
 function deselect(): void {
@@ -211,7 +212,7 @@ function renderDetail(): void {
     const { result, error } = range;
     const swap = () => result && showRange(result.to, result.from);
     detail.show(rangeContent(result, error, { send, openCommit, hasCommit: (hash) => graph.commit(hash) !== undefined, close: () => deselect(), swap }));
-  } else if (selected && view !== 'files') detail.render(selected.commit, selected.detail, search?.hits.get(selected.commit.hash), search?.pattern, { start: rangeStart, open: !!range });
+  } else if (selected && view !== 'files') detail.render(selected.commit, selected.detail, selected.containing, search?.hits.get(selected.commit.hash), search?.pattern, { start: rangeStart, open: !!range });
   else detail.clear();
   detailSplitter.hidden = detail.element.hidden;
 }
@@ -384,6 +385,8 @@ function receive(message: ToWebview): void {
         refresh = undefined;
       }
       graph.done();
+      // A branch or tag may have moved.
+      if (selected) send({ type: 'containing', hash: selected.commit.hash });
       updateNavigation();
       if (message.truncated && notice.hidden) setNotice(format(S.truncated, graph.size));
       return;
@@ -426,6 +429,11 @@ function receive(message: ToWebview): void {
     case 'detail':
       if (message.detail.hash !== selected?.commit.hash) return;
       selected.detail = message.detail;
+      renderDetail();
+      return;
+    case 'containing':
+      if (message.containing.hash !== selected?.commit.hash) return;
+      selected.containing = message.containing;
       renderDetail();
       return;
     case 'names':

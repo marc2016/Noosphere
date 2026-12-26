@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { openDiff } from './content.ts';
+import { loadContaining } from './contains.ts';
 import type { Git } from './git.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
 import type { JiraSite } from './jira.ts';
@@ -37,6 +38,7 @@ export class Panel implements vscode.Disposable {
   private pendingShow: ShowRequest | undefined;
   private graphRun: AbortController | undefined;
   private searchRun: AbortController | undefined;
+  private containingRun: AbortController | undefined;
   private refreshTimer: NodeJS.Timeout | undefined;
   /** Ids of the branches to show and search. Empty for everything. */
   private filter: string[] = [];
@@ -171,6 +173,12 @@ export class Panel implements vscode.Disposable {
       case 'detail':
         this.post({ type: 'detail', detail: await loadDetail(this.git, message.hash) });
         return;
+      case 'containing': {
+        this.containingRun?.abort();
+        const run = (this.containingRun = new AbortController());
+        this.post({ type: 'containing', containing: await loadContaining(this.git, message.hash, run.signal) });
+        return;
+      }
       case 'compare':
         try {
           this.post({ type: 'comparison', id: message.id, comparison: await compare(this.git, message.a, message.b) });
@@ -217,6 +225,7 @@ export class Panel implements vscode.Disposable {
 
   private selectRepo(root: string): void {
     this.searchRun?.abort();
+    this.containingRun?.abort();
     this.root = root;
     this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
@@ -311,6 +320,7 @@ export class Panel implements vscode.Disposable {
   dispose(): void {
     clearTimeout(this.refreshTimer);
     this.graphRun?.abort();
+    this.containingRun?.abort();
     this.searchRun?.abort();
     vscode.Disposable.from(...this.subscriptions).dispose();
   }

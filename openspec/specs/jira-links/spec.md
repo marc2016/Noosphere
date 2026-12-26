@@ -47,7 +47,7 @@ A change of the settings SHALL be visible in an open view without reloading it. 
 - **THEN** the keys in the graph become links
 
 ### Requirement: Tickets between two commits
-If the address of Jira is set, the user SHALL be able to list the tickets between two commits with a button in the commit details, and between two branches or tags with a button in the comparison. The list SHALL cover the complete messages of all commits that the newer commit contains and the older one does not, and the branches and tags at them. It SHALL name each ticket once, with its commits, and SHALL say how many commits name no ticket.
+If the address of Jira is set, the user SHALL be able to list the tickets between two commits from the menu of the commit details, and between two branches or tags with a button in the comparison. The list SHALL cover the complete messages of all commits that the newer commit contains and the older one does not, and the branches and tags at them. It SHALL name each ticket once, with its commits, and SHALL say how many commits name no ticket.
 
 #### Scenario: One commit contains the other
 - **WHEN** the user chooses two commits of a branch in any order

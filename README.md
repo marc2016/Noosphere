@@ -10,7 +10,7 @@ A VS Code extension for exploring the history of a Git repository.
 - **Actions in the graph:** right-click a commit, branch or tag to switch branches, create branches and tags, merge, cherry-pick, revert, rename, delete or push.
 - **Jira links:** ticket keys such as `ABC-123` in commit messages and branch names open the ticket in the browser, once you have [set the address of Jira](#jira-links).
 
-Clicking a commit opens a panel on the right with its message, date, author, committer and changed files. Clicking a file or a matching line opens VS Code's diff editor.
+Clicking a commit opens a panel on the right with its message, author, date, tickets and changed files, grouped by folder. *More details* adds the committer, the full commit ID and the parents. The panel also names the branches that contain the commit and the first tag it was in. Clicking a file or a matching line opens VS Code's diff editor.
 
 ## Installation
 
@@ -85,7 +85,7 @@ Enter the address of your Jira in the settings, for example:
 
 Keys in commit messages and in the names of branches and tags become links, and the commit details list all tickets of a commit. The list of projects is optional. Without it, everything that looks like a key in capital letters is linked, which includes `UTF-8`. With it, only these projects are linked, also in small letters as in `feature/abc-123`. For the links, Noosphere only opens the address and never talks to Jira itself.
 
-To see which tickets were worked on between two commits, open one of them, choose *Jira tickets up to another commit…* in its details and click the other. Noosphere lists every ticket named after the older commit up to and including the newer one, with its commits, and copies the list on request, as links where the target knows them. For two branches or tags, use the button *Jira tickets* in the comparison.
+To see which tickets were worked on between two commits, open one of them, choose *Jira tickets up to another commit…* in the menu `⋯` of its details and click the other. Noosphere lists every ticket named after the older commit up to and including the newer one, with its commits, and copies the list on request, as links where the target knows them. For two branches or tags, use the button *Jira tickets* in the comparison.
 
 To see the names of the tickets as well, run `Noosphere: Connect to Jira`:
 

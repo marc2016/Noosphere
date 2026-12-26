@@ -19,6 +19,19 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props<K>
   return element;
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** An icon from a path drawn on a grid of 16 by 16. */
+export function icon(path: string): Element {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const shape = document.createElementNS(SVG, 'path');
+  shape.setAttribute('d', path);
+  svg.append(shape);
+  return svg;
+}
+
 const dayFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium' });
 const timeFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'full', timeStyle: 'short' });
 const minuteFormat = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' });
