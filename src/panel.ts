@@ -1,13 +1,14 @@
-import { randomBytes } from 'node:crypto';
-import { basename } from 'node:path';
 import * as vscode from 'vscode';
-import { fileUri } from './content.ts';
+import { openDiff } from './content.ts';
 import type { Git } from './git.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
+import { runMenuAction, type MenuAction, type Place } from './menu.ts';
+import { loadPage } from './page.ts';
 import type { Repositories } from './repositories.ts';
 import { findPresence, searchHistory } from './search.ts';
-import { webviewStrings } from './strings.ts';
-import type { FromWebview, Hit, Ref, SearchOptions, ToWebview, View } from './types.ts';
+import { loadState } from './state.ts';
+import { runToolbarAction } from './toolbar.ts';
+import type { FromWebview, Hit, MenuContext, Ref, SearchOptions, ToolbarAction, ToWebview, View } from './types.ts';
 
 const REFRESH_DELAY = 500;
 const HIT_INTERVAL = 100;
@@ -33,17 +34,18 @@ export class Panel implements vscode.Disposable {
   private filter: string[] = [];
   /** State of all refs when the graph was loaded. */
   private loadedRefs = '';
+  /** State that the bar at the top shows, and the number of the last time it was read. */
+  private shownState = '';
+  private stateRun = 0;
+  private busy = false;
 
   constructor(extensionUri: vscode.Uri, repositories: Repositories, onDispose: () => void) {
     this.repositories = repositories;
-    const dist = vscode.Uri.joinPath(extensionUri, 'dist');
     this.panel = vscode.window.createWebviewPanel('noosphere', 'Noosphere', vscode.ViewColumn.Active, {
-      enableScripts: true,
       retainContextWhenHidden: true,
-      localResourceRoots: [dist],
     });
     this.panel.iconPath = vscode.Uri.joinPath(extensionUri, 'media', 'icon.svg');
-    this.panel.webview.html = html(this.panel.webview, dist);
+    loadPage(this.panel.webview, extensionUri, 'webview');
     this.subscriptions.push(
       this.panel.webview.onDidReceiveMessage((message: FromWebview) => {
         this.handle(message).catch((error) => this.reportError(error));
@@ -67,6 +69,34 @@ export class Panel implements vscode.Disposable {
     }
     if (request.root && request.root !== this.root) this.selectRepo(request.root);
     this.post({ type: 'show', view: request.view, ...(request.search !== undefined && { search: request.search }) });
+  }
+
+  /** Runs an entry of the graph's context menu. */
+  async runAction(action: MenuAction, context: MenuContext): Promise<void> {
+    await this.act((place) => runMenuAction(action, context, place));
+  }
+
+  /** Runs a button of the bar at the top, one at a time. */
+  private async runToolbarAction(action: ToolbarAction): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.post({ type: 'busy', action });
+    await this.act((place) => runToolbarAction(action, place));
+    this.busy = false;
+    this.post({ type: 'busy', action: null });
+  }
+
+  private async act(run: (place: Place) => Promise<void>): Promise<void> {
+    const { root } = this;
+    if (!root) return;
+    const refresh = () => {
+      if (root === this.root) this.scheduleRefresh();
+    };
+    try {
+      await run({ repositories: this.repositories, root, git: this.repositories.git(root), refresh });
+    } catch (error) {
+      void vscode.window.showErrorMessage(messageOf(error));
+    }
   }
 
   private post(message: ToWebview): void {
@@ -102,6 +132,8 @@ export class Panel implements vscode.Disposable {
         return this.selectRepo(message.root);
       case 'refresh':
         return this.loadGraph();
+      case 'action':
+        return this.runToolbarAction(message.action);
       case 'filter':
         this.filter = message.refs;
         return this.loadGraph();
@@ -121,7 +153,7 @@ export class Panel implements vscode.Disposable {
         }
         return;
       case 'openDiff':
-        return this.openDiff(message);
+        return openDiff(this.git.root, message);
       case 'copy':
         await vscode.env.clipboard.writeText(message.text);
         return;
@@ -142,13 +174,23 @@ export class Panel implements vscode.Disposable {
     this.root = root;
     this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
+    this.shownState = '';
     this.loadGraph().catch((error) => this.reportError(error));
+  }
+
+  private async sendState(): Promise<void> {
+    const run = ++this.stateRun;
+    const state = await loadState(this.git);
+    if (run !== this.stateRun || JSON.stringify(state) === this.shownState) return;
+    this.shownState = JSON.stringify(state);
+    this.post({ type: 'state', state });
   }
 
   private async loadGraph(): Promise<void> {
     this.graphRun?.abort();
     const run = (this.graphRun = new AbortController());
     const { git } = this;
+    this.sendState().catch((error) => this.reportError(error));
     const [refs, shallow] = await Promise.all([loadRefs(git), isShallow(git)]);
     if (run.signal.aborted) return;
     this.loadedRefs = fingerprint(refs);
@@ -165,7 +207,9 @@ export class Panel implements vscode.Disposable {
     clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(async () => {
       try {
-        if (this.ready && fingerprint(await loadRefs(this.git)) !== this.loadedRefs) await this.loadGraph();
+        if (!this.ready) return;
+        if (fingerprint(await loadRefs(this.git)) !== this.loadedRefs) await this.loadGraph();
+        else await this.sendState();
       } catch (error) {
         this.reportError(error);
       }
@@ -198,16 +242,6 @@ export class Panel implements vscode.Disposable {
     }
   }
 
-  private async openDiff({ from, to, path, oldPath, status, line, labels }: Extract<FromWebview, { type: 'openDiff' }>): Promise<void> {
-    const { root } = this.git;
-    const left = fileUri(root, oldPath ?? path, status === 'A' ? null : from);
-    const right = fileUri(root, path, status === 'D' ? null : to);
-    const title = `${basename(path)} (${(labels ?? [from.slice(0, 7), to.slice(0, 7)]).join(' ↔ ')})`;
-    const options: vscode.TextDocumentShowOptions = { preview: true };
-    if (line) options.selection = new vscode.Range(line - 1, 0, line - 1, 0);
-    await vscode.commands.executeCommand('vscode.diff', left, right, title, options);
-  }
-
   dispose(): void {
     clearTimeout(this.refreshTimer);
     this.graphRun?.abort();
@@ -217,25 +251,5 @@ export class Panel implements vscode.Disposable {
 }
 
 const fingerprint = (refs: Ref[]) => JSON.stringify(refs);
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError';
-
-function html(webview: vscode.Webview, dist: vscode.Uri): string {
-  const nonce = randomBytes(16).toString('base64');
-  const asset = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(dist, name)).toString();
-  const strings = JSON.stringify(webviewStrings()).replace(/</g, '\\u003c');
-  return `<!DOCTYPE html>
-<html lang="${vscode.env.language}">
-<head>
-  <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="${asset('webview.css')}">
-  <title>Noosphere</title>
-</head>
-<body>
-  <script type="application/json" id="strings">${strings}</script>
-  <script nonce="${nonce}" src="${asset('webview.js')}"></script>
-</body>
-</html>`;
-}
+export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+export const isAbort = (error: unknown) => error instanceof Error && error.name === 'AbortError';

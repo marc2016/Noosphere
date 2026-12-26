@@ -1,11 +1,16 @@
 import * as vscode from 'vscode';
 import { CommitContentProvider, SCHEME } from './content.ts';
+import { HistoryView } from './historyView.ts';
+import { MENU_ACTIONS } from './menu.ts';
 import { Panel, type ShowRequest } from './panel.ts';
 import { Repositories } from './repositories.ts';
+import type { MenuContext } from './types.ts';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const repositories = await Repositories.create();
   let panel: Panel | undefined;
+
+  const history = new HistoryView(context.extensionUri, repositories);
 
   const show = (request: ShowRequest) => {
     panel ??= new Panel(context.extensionUri, repositories, () => (panel = undefined));
@@ -22,6 +27,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   context.subscriptions.push(
     repositories,
+    history,
     status,
     repositories.onDidChange(updateStatus),
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new CommitContentProvider((root) => repositories.git(root))),
@@ -38,6 +44,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const search = editor.document.getText(editor.selection).trim().split(/\r?\n/)[0];
       if (search) show({ view: 'hits', search, root: repositories.rootOf(editor.document.uri) });
     }),
+    vscode.window.registerWebviewViewProvider('noosphere.history', history, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.commands.registerCommand('noosphere.lineHistory', () => history.show(true)),
+    vscode.commands.registerCommand('noosphere.fileHistory', () => history.show(false)),
+    vscode.commands.registerCommand('noosphere.stopHistory', () => history.stop()),
+    vscode.commands.registerCommand('noosphere.closeHistory', () => history.close()),
+    ...MENU_ACTIONS.map((action) =>
+      // Without a context the command was not called from the menu.
+      vscode.commands.registerCommand(`noosphere.graph.${action}`, (context?: MenuContext) => context?.hash && panel?.runAction(action, context)),
+    ),
     { dispose: () => panel?.dispose() },
   );
 }

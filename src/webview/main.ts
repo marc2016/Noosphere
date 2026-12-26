@@ -6,6 +6,7 @@ import { S, format, h } from './dom.ts';
 import { BranchFilter } from './branchFilter.ts';
 import { GraphView } from './graphView.ts';
 import { HitsView } from './hitsView.ts';
+import { Toolbar } from './toolbar.ts';
 
 declare function acquireVsCodeApi(): {
   postMessage(message: FromWebview): void;
@@ -57,6 +58,7 @@ const filter = new BranchFilter((refs) => {
   send({ type: 'filter', refs });
   rerun();
 });
+const toolbar = new Toolbar((action) => send({ type: 'action', action }));
 const form = h('form', { role: 'search' }, query, matchCase, wholeWord, submit);
 const detailSplitter = splitter();
 const notice = h('div', { className: 'notice', role: 'status', hidden: true });
@@ -74,6 +76,7 @@ query.addEventListener('input', () => {
 });
 
 document.body.append(
+  toolbar.element,
   h(
     'header',
     {},
@@ -249,6 +252,7 @@ function receive(message: ToWebview): void {
       if (message.current !== (root ?? null)) {
         root = message.current ?? undefined;
         refresh = selected = undefined;
+        toolbar.setState(undefined);
         clearSearch();
         applyGraphStart({ type: 'graphStart', root: '', refs: [], filter: [], shallow: false });
       }
@@ -259,6 +263,12 @@ function receive(message: ToWebview): void {
       refresh = undefined;
       if (graph.size) refresh = { start: message, commits: [] };
       else applyGraphStart(message);
+      return;
+    case 'state':
+      toolbar.setState(message.state);
+      return;
+    case 'busy':
+      toolbar.setBusy(message.action);
       return;
     case 'commits':
       if (refresh) refresh.commits.push(...message.commits);
