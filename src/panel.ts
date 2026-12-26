@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { openDiff } from './content.ts';
+import { checkConflicts } from './conflicts.ts';
 import { loadContaining } from './contains.ts';
 import type { Git } from './git.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
@@ -39,6 +40,7 @@ export class Panel implements vscode.Disposable {
   private graphRun: AbortController | undefined;
   private searchRun: AbortController | undefined;
   private containingRun: AbortController | undefined;
+  private conflictsRun: AbortController | undefined;
   private refreshTimer: NodeJS.Timeout | undefined;
   /** Ids of the branches to show and search. Empty for everything. */
   private filter: string[] = [];
@@ -186,6 +188,16 @@ export class Panel implements vscode.Disposable {
           this.post({ type: 'comparison', id: message.id, error: messageOf(error) });
         }
         return;
+      case 'conflicts': {
+        this.conflictsRun?.abort();
+        const run = (this.conflictsRun = new AbortController());
+        try {
+          this.post({ type: 'conflicts', id: message.id, check: await checkConflicts(this.git, message.a, message.b, run.signal) });
+        } catch (error) {
+          if (!isAbort(error)) this.post({ type: 'conflicts', id: message.id, error: messageOf(error) });
+        }
+        return;
+      }
       case 'tickets':
         try {
           const site = this.jira;
@@ -226,6 +238,7 @@ export class Panel implements vscode.Disposable {
   private selectRepo(root: string): void {
     this.searchRun?.abort();
     this.containingRun?.abort();
+    this.conflictsRun?.abort();
     this.root = root;
     this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
@@ -321,6 +334,7 @@ export class Panel implements vscode.Disposable {
     clearTimeout(this.refreshTimer);
     this.graphRun?.abort();
     this.containingRun?.abort();
+    this.conflictsRun?.abort();
     this.searchRun?.abort();
     vscode.Disposable.from(...this.subscriptions).dispose();
   }

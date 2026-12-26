@@ -449,6 +449,9 @@ function receive(message: ToWebview): void {
     case 'comparison':
       compare.show(message.id, message.comparison, message.error);
       return;
+    case 'conflicts':
+      compare.showConflicts(message.id, message.check, message.error);
+      return;
     case 'error':
       errorBar.textContent = message.message;
       errorBar.hidden = false;

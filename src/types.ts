@@ -198,6 +198,21 @@ export interface Comparison {
   filesDirect: ChangedFile[];
 }
 
+/** A file that would conflict if b were merged into a. */
+export interface Conflict {
+  path: string;
+  kind: 'bothChanged' | 'bothAdded' | 'deletedInA' | 'deletedInB' | 'other';
+  /** Conflicting places in the text. 0 if there are none to count, as in binary files. */
+  places: number;
+}
+
+/** What would happen if b were merged into a. */
+export interface ConflictCheck {
+  /** 'merged' if a already contains b, 'unrelated' without a common ancestor, 'unsupported' if Git is too old to tell. */
+  state: 'clean' | 'conflicts' | 'merged' | 'unrelated' | 'unsupported';
+  conflicts: Conflict[];
+}
+
 /** The tickets of all commits that "to" contains and "from" does not. */
 export interface TicketRange {
   from: string;
@@ -238,6 +253,7 @@ export type ToWebview =
   | { type: 'containing'; containing: Containing }
   | { type: 'tickets'; id: number; range?: TicketRange; error?: string }
   | { type: 'comparison'; id: number; comparison?: Comparison; error?: string }
+  | { type: 'conflicts'; id: number; check?: ConflictCheck; error?: string }
   | { type: 'error'; message: string };
 
 export type FromWebview =
@@ -261,6 +277,8 @@ export type FromWebview =
   | { type: 'names'; keys: string[] }
   | { type: 'connectJira' }
   | { type: 'compare'; id: number; a: string; b: string }
+  /** Asks what would conflict if b were merged into a. */
+  | { type: 'conflicts'; id: number; a: string; b: string }
   | ({ type: 'openDiff' } & DiffRequest)
   | { type: 'copy'; text: string };
 

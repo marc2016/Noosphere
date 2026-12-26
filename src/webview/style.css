@@ -349,6 +349,18 @@ dd { margin: 0; overflow-wrap: anywhere; }
 /* Compare */
 .compare-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; padding: 10px 12px; }
 .compare-bar label { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--muted); }
+.conflicts { flex: none; max-height: 40vh; margin: 0 12px 10px; padding: 6px 8px; overflow: auto; border-left: 3px solid var(--border); background: var(--vscode-textBlockQuote-background, transparent); }
+.conflicts.fine { border-left-color: var(--added); }
+.conflicts.found { border-left-color: var(--vscode-editorWarning-foreground); }
+.conflicts-head { display: flex; align-items: flex-start; gap: 7px; overflow-wrap: anywhere; }
+.conflicts-head span { min-width: 0; }
+.conflicts-head svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--added); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.conflicts.found .conflicts-head { font-weight: 600; }
+.conflicts.found svg { stroke: var(--vscode-editorWarning-foreground); }
+.conflicts .files { margin-top: 4px; }
+.conflicts .file { flex-wrap: wrap; gap: 0 12px; padding: 3px 4px 3px 23px; }
+.conflicts .file .path { flex: 0 1 auto; max-width: 100%; }
+.conflicts .reason { flex: 1 0 100%; color: var(--muted); }
 .compare-result { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .compare-commits { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; border-block: 1px solid var(--border); }
 .compare-commits section { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
