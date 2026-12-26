@@ -209,5 +209,15 @@
   "Not on any branch": "Auf keinem Branch",
   "+{0} more": "+{0} weitere",
   "More tags": "Weitere Tags",
-  "Show less": "Weniger anzeigen"
+  "Show less": "Weniger anzeigen",
+  "Searching…": "Suche läuft…",
+  "In {0}": "In {0}",
+  "Does not occur": "Kommt nicht vor",
+  "{0} in {1}/Such as \"3 lines in 2 files\"": "{0} in {1}",
+  "1 line": "1 Zeile",
+  "{0} lines": "{0} Zeilen",
+  "1 file": "1 Datei",
+  "{0} files": "{0} Dateien",
+  "No commit on either side changed how often this occurs.": "Kein Commit auf einer der beiden Seiten hat daran etwas geändert.",
+  "Only in {0} ({1} of {2})": "Nur in {0} ({1} von {2})"
 }

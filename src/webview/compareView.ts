@@ -1,6 +1,8 @@
 import type { ChangedFile, Commit, Comparison, FromWebview, Ref, RefKind } from '../types.ts';
+import { CompareSearch } from './compareSearch.ts';
 import { S, day, dayAndTime, format, h } from './dom.ts';
 import { fileList } from './files.ts';
+import { hitBadge } from './graphView.ts';
 import { VirtualList } from './list.ts';
 import { hasJira, linked } from './tickets.ts';
 
@@ -9,6 +11,7 @@ type Mode = 'base' | 'direct';
 /** Commits and files in which two branches or tags differ, or only the files. */
 export class CompareView {
   readonly element: HTMLElement;
+  readonly search: CompareSearch;
   private readonly send: (message: FromWebview) => void;
   private readonly sideA = h('select', { ariaLabel: S.base, onchange: () => this.run() });
   private readonly sideB = h('select', { ariaLabel: S.compareWith, onchange: () => this.run() });
@@ -34,13 +37,22 @@ export class CompareView {
   /** The files view answers "what is different", the comparison "what did the branch do". */
   private readonly modes: { all: Mode; filesOnly: Mode } = { all: 'base', filesOnly: 'direct' };
 
-  constructor(send: (message: FromWebview) => void, onSelect: (commit: Commit, clicked: boolean) => void, showTickets: (a: string, b: string) => void) {
+  constructor(
+    send: (message: FromWebview) => void,
+    onSelect: (commit: Commit, clicked: boolean) => void,
+    showTickets: (a: string, b: string) => void,
+    onSearchChange: () => void,
+  ) {
     this.send = send;
-    this.listA = new VirtualList(S.base, 24, commitRow, (commit: Commit, clicked) => {
+    this.search = new CompareSearch(send, () => [this.name(this.sideA), this.name(this.sideB)], () => {
+      this.renderCommits();
+      onSearchChange();
+    });
+    this.listA = new VirtualList(S.base, 24, (commit) => this.commitRow(commit), (commit: Commit, clicked) => {
       this.listB.select(-1, false);
       onSelect(commit, clicked);
     });
-    this.listB = new VirtualList(S.compareWith, 24, commitRow, (commit: Commit, clicked) => {
+    this.listB = new VirtualList(S.compareWith, 24, (commit) => this.commitRow(commit), (commit: Commit, clicked) => {
       this.listA.select(-1, false);
       onSelect(commit, clicked);
     });
@@ -49,6 +61,7 @@ export class CompareView {
       h('section', {}, this.titleB, this.emptyB, this.listB.element),
     );
     this.result.append(
+      this.search.element,
       this.commits,
       h('div', { className: 'compare-mode' }, this.mode, this.note),
       this.files,
@@ -74,6 +87,7 @@ export class CompareView {
     this.visible = visible;
     this.filesOnly = filesOnly;
     this.commits.hidden = filesOnly;
+    this.search.element.classList.toggle('files-only', filesOnly);
     this.renderTickets();
     this.renderFiles();
     if (visible && this.stale) this.run();
@@ -109,12 +123,9 @@ export class CompareView {
     this.result.hidden = !comparison;
     this.renderTickets();
     if (!comparison) return;
-    const { onlyA, onlyB, mergeBase } = comparison;
-    this.renderTitles(comparison);
-    this.emptyA.hidden = !(this.listA.element.hidden = !onlyA.length);
-    this.emptyB.hidden = !(this.listB.element.hidden = !onlyB.length);
-    this.listA.setItems(onlyA);
-    this.listB.setItems(onlyB);
+    const { mergeBase } = comparison;
+    this.renderCommits();
+    this.search.setComparison(comparison);
     this.mode.replaceChildren(
       h('option', { value: 'base', disabled: !mergeBase }, format(S.sinceBase, this.name(this.sideB))),
       h('option', { value: 'direct' }, S.direct),
@@ -136,9 +147,39 @@ export class CompareView {
     this.tickets.hidden = this.filesOnly || !this.comparison || !hasJira();
   }
 
+  /** Fills both lists with all commits, or with those that the search found. */
+  private renderCommits(): void {
+    if (!this.comparison) return;
+    const { onlyA, onlyB } = this.comparison;
+    this.renderTitles(this.comparison);
+    const fill = (list: VirtualList<Commit>, empty: HTMLElement, all: Commit[]) => {
+      const found = this.search.filter(all);
+      empty.hidden = !(list.element.hidden = !found.length);
+      empty.textContent = all.length ? S.noHitsShort : S.noneOnlyIn;
+      list.setItems(found);
+    };
+    fill(this.listA, this.emptyA, onlyA);
+    fill(this.listB, this.emptyB, onlyB);
+  }
+
   private renderTitles({ onlyA, onlyB }: Comparison): void {
-    this.titleA.replaceChildren(...linked(format(S.onlyIn, this.name(this.sideA), onlyA.length)));
-    this.titleB.replaceChildren(...linked(format(S.onlyIn, this.name(this.sideB), onlyB.length)));
+    const title = (side: HTMLSelectElement, all: Commit[]) =>
+      linked(this.search.current?.result ? format(S.onlyInFound, this.name(side), this.search.filter(all).length, all.length) : format(S.onlyIn, this.name(side), all.length));
+    this.titleA.replaceChildren(...title(this.sideA, onlyA));
+    this.titleB.replaceChildren(...title(this.sideB, onlyB));
+  }
+
+  private commitRow(commit: Commit): HTMLElement {
+    const hit = this.search.hit(commit.hash);
+    const pattern = hit?.kind === 'commit' ? this.search.current?.pattern : undefined;
+    return h(
+      'div',
+      { className: 'graph-row' },
+      hit && hit.kind !== 'commit' && hitBadge(hit),
+      h('span', { className: 'subject', title: commit.subject }, ...linked(commit.subject, pattern)),
+      h('span', { className: 'author' }, commit.author),
+      h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
+    );
   }
 
   private name(select: HTMLSelectElement): string {
@@ -152,6 +193,7 @@ export class CompareView {
     this.request++;
     this.result.hidden = true;
     this.comparison = undefined;
+    this.search.setComparison(undefined);
     this.renderTickets();
     this.status.hidden = false;
     this.status.textContent = a && b ? S.loading : S.noCommits;
@@ -188,14 +230,4 @@ function defaults(refs: Ref[]): { a?: string; b?: string } {
 function group(label: string, refs: Ref[], kinds: RefKind[]): HTMLElement | string {
   const options = refs.filter((ref) => kinds.includes(ref.kind)).map((ref) => h('option', { value: ref.id }, ref.name));
   return options.length ? h('optgroup', { label }, ...options) : '';
-}
-
-function commitRow(commit: Commit): HTMLElement {
-  return h(
-    'div',
-    { className: 'graph-row' },
-    h('span', { className: 'subject', title: commit.subject }, ...linked(commit.subject)),
-    h('span', { className: 'author' }, commit.author),
-    h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
-  );
 }

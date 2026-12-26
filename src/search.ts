@@ -129,12 +129,12 @@ class HitParser {
   }
 }
 
-/** How often the word occurs in the chosen files of the checked-out commit, or null without one. */
-export async function findPresence(git: Git, options: SearchOptions, signal?: AbortSignal): Promise<Presence | null> {
-  const head = await git.run(['rev-parse', '--verify', '--quiet', 'HEAD'], { okCodes: [1], signal });
-  if (!head) return null;
+/** How often the word occurs in the chosen files of a commit, by default the checked-out one, or null without one. */
+export async function findPresence(git: Git, options: SearchOptions, signal?: AbortSignal, revision = 'HEAD'): Promise<Presence | null> {
+  const commit = await git.run(['rev-parse', '--verify', '--quiet', revision], { okCodes: [1], signal });
+  if (!commit) return null;
   const flags = ['--fixed-strings', ...(options.matchCase ? [] : ['-i']), ...(options.wholeWord ? ['-w'] : [])];
-  const output = await git.run(['grep', '--count', '-z', ...flags, '-e', options.query, head.trim(), ...pathArgs(options)], { okCodes: [1], signal, pathspecs: true });
+  const output = await git.run(['grep', '--count', '-z', ...flags, '-e', options.query, commit.trim(), ...pathArgs(options)], { okCodes: [1], signal, pathspecs: true });
   const counts = output.split('\n').filter(Boolean).map((line) => Number(line.slice(line.lastIndexOf('\0') + 1)));
   return { files: counts.length, lines: counts.reduce((a, b) => a + b, 0) };
 }

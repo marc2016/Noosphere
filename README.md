@@ -5,7 +5,7 @@ A VS Code extension for exploring the history of a Git repository.
 - **Graph:** the commits of all branches, remotes and tags, with date, author and commit ID. It can be limited to some branches and updates itself when a branch moves. A search started here marks the hits and jumps between them.
 - **History search:** type `code:` and a word, such as `code:discount`, and see every commit, on any branch, that added it or removed it, with date, author and the affected lines. The summary tells when it was first added, when it was last removed, and whether it is in the checked-out version. Without `code:`, the search looks at message, author and commit ID. It can be [limited to files, authors and dates](#narrowing-the-search).
 - **History of lines and files:** select lines in the editor and see every commit that changed them, listed in the sidebar with the changes. Without a selection, it is the history of the whole file.
-- **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly. *Files* shows only the files that differ.
+- **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly. A search in the comparison shows on which side a word occurs and [which commits made the difference](#searching-in-the-comparison). *Files* shows only the files that differ.
 - **Fetch, pull and push:** the bar at the top shows the checked-out branch and how many commits are waiting on either side. It also creates branches and stashes changes.
 - **Actions in the graph:** right-click a commit, branch or tag to switch branches, create branches and tags, merge, cherry-pick, revert, rename, delete or push.
 - **Jira links:** ticket keys such as `ABC-123` in commit messages and branch names open the ticket in the browser, once you have [set the address of Jira](#jira-links).
@@ -73,6 +73,10 @@ The keywords can be combined and stand in front of `code:`, because everything a
 First added, last added and last removed then only refer to what the search covers, which a line above the result names. A word that moved from another folder into the chosen one counts as added there.
 
 Recent searches are kept per workspace on your computer. Remove them with ✕, the Delete key or *Remove all*.
+
+### Searching in the comparison
+
+A search started in *Compare* stays there and covers the two chosen sides. With `code:discount`, it shows for each side in how many lines and files the word occurs, and lists only the commits that added or removed it since the two went separate ways. Without `code:`, it lists the commits of both sides whose message, author or ID matches. The filters work as everywhere else. Empty the search field to see all commits again.
 
 ### Jira links
 
