@@ -347,6 +347,13 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .status-R, .status-C { color: var(--vscode-gitDecoration-renamedResourceForeground); }
 
 /* Compare */
+.compare-search { flex: none; border-top: 1px solid var(--border); background: var(--vscode-sideBarSectionHeader-background, transparent); }
+.compare-search.files-only { display: none; }
+.compare-search .placeholder { padding: 8px 12px; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; }
+.sides .fact { min-width: 0; padding: 8px 12px; }
+.sides .fact + .fact { border-left: 1px solid var(--border); }
+.sides .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compare-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; padding: 10px 12px; }
 .compare-bar label { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--muted); }
 .conflicts { flex: none; max-height: 40vh; margin: 0 12px 10px; padding: 6px 8px; overflow: auto; border-left: 3px solid var(--border); background: var(--vscode-textBlockQuote-background, transparent); }
@@ -367,6 +374,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .compare-commits section + section { border-left: 1px solid var(--border); }
 .compare-commits h3 { margin: 8px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compare-commits .author { display: none; }
+.compare-commits .meta { margin: -4px 12px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.equal > :is(.subject, .date) { opacity: 0.6; }
+.equal[aria-selected='true'] > * { opacity: 1; }
+.equal-mark { flex: none; display: inline-block; width: 18px; border-radius: 8px; color: var(--vscode-badge-foreground); background: var(--vscode-badge-background); font-size: 0.85em; font-weight: 700; line-height: 16px; text-align: center; }
+.row.counterpart { background: var(--vscode-list-inactiveSelectionBackground); }
 .compare-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; }
 .compare-mode select { max-width: 100%; }
 .compare-mode .meta { margin: 0; }

@@ -25,6 +25,8 @@ export interface RunOptions {
   pathspecs?: boolean;
   /** Additional environment variables. */
   env?: Record<string, string>;
+  /** Text for stdin. */
+  input?: string;
 }
 
 /** Runs git in one repository. */
@@ -38,15 +40,17 @@ export class Git {
   }
 
   /** Streams stdout, decoded as UTF-8. Aborting stops git and rejects. */
-  stream(args: string[], onText: (text: string) => void, { signal, okCodes = [], pathspecs = false, env = {} }: RunOptions = {}): Promise<number> {
+  stream(args: string[], onText: (text: string) => void, { signal, okCodes = [], pathspecs = false, input, env = {} }: RunOptions = {}): Promise<number> {
     return new Promise((resolve, reject) => {
       const child = spawn(this.binary, [...CONFIG.flatMap((c) => ['-c', c]), ...args], {
         cwd: this.root,
         env: { ...process.env, LC_ALL: LOCALE, GIT_OPTIONAL_LOCKS: '0', GIT_PAGER: 'cat', GIT_LITERAL_PATHSPECS: pathspecs ? '0' : '1', ...env },
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
         signal,
       });
+      // Git may stop reading early; its exit code tells whether that was a failure.
+      child.stdin.on('error', () => {}).end(input);
       const decoder = new StringDecoder('utf8');
       let stderr = '';
       child.stdout.on('data', (chunk: Buffer) => {

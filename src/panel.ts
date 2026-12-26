@@ -1,8 +1,10 @@
 import * as vscode from 'vscode';
+import { searchSides } from './compareSearch.ts';
 import { openDiff } from './content.ts';
 import { checkConflicts } from './conflicts.ts';
 import { loadContaining } from './contains.ts';
 import type { Git } from './git.ts';
+import { findEqual } from './equal.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
 import type { JiraSite } from './jira.ts';
 import { siteOf, type JiraAccount } from './jiraAccount.ts';
@@ -39,8 +41,10 @@ export class Panel implements vscode.Disposable {
   private pendingShow: ShowRequest | undefined;
   private graphRun: AbortController | undefined;
   private searchRun: AbortController | undefined;
+  private sidesRun: AbortController | undefined;
   private containingRun: AbortController | undefined;
   private conflictsRun: AbortController | undefined;
+  private equalRun: AbortController | undefined;
   private refreshTimer: NodeJS.Timeout | undefined;
   /** Ids of the branches to show and search. Empty for everything. */
   private filter: string[] = [];
@@ -161,11 +165,9 @@ export class Panel implements vscode.Disposable {
       case 'filter':
         this.filter = message.refs;
         return this.loadGraph();
-      case 'search': {
-        const { matchCase, wholeWord } = message.options;
-        this.setRecent(remember(this.recent, { text: message.text, matchCase, wholeWord }));
+      case 'search':
+        this.remember(message.text, message.options);
         return this.search(message.id, message.options);
-      }
       case 'forget':
         this.setRecent(message.text === undefined ? [] : forget(this.recent, message.text));
         return;
@@ -181,12 +183,25 @@ export class Panel implements vscode.Disposable {
         this.post({ type: 'containing', containing: await loadContaining(this.git, message.hash, run.signal) });
         return;
       }
-      case 'compare':
+      case 'compare': {
+        this.equalRun?.abort();
+        const run = (this.equalRun = new AbortController());
+        const { git } = this;
         try {
-          this.post({ type: 'comparison', id: message.id, comparison: await compare(this.git, message.a, message.b) });
+          this.post({ type: 'comparison', id: message.id, comparison: await compare(git, message.a, message.b) });
         } catch (error) {
           this.post({ type: 'comparison', id: message.id, error: messageOf(error) });
+          return;
         }
+        // Reads the changes of many commits, so the lists do not wait for it.
+        if (!run.signal.aborted) this.post({ type: 'equal', id: message.id, equal: await findEqual(git, message.a, message.b, run.signal) });
+        return;
+      }
+      case 'searchSides':
+        if (message.text !== undefined) this.remember(message.text, message.options);
+        return this.searchSides(message.id, message.options, message.a, message.b);
+      case 'cancelSides':
+        this.sidesRun?.abort();
         return;
       case 'conflicts': {
         this.conflictsRun?.abort();
@@ -237,8 +252,10 @@ export class Panel implements vscode.Disposable {
 
   private selectRepo(root: string): void {
     this.searchRun?.abort();
+    this.sidesRun?.abort();
     this.containingRun?.abort();
     this.conflictsRun?.abort();
+    this.equalRun?.abort();
     this.root = root;
     this.filter = [];
     this.post({ type: 'repos', repos: this.repositories.list(), current: root });
@@ -299,6 +316,10 @@ export class Panel implements vscode.Disposable {
     return this.storage.get(RECENT_KEY, []);
   }
 
+  private remember(text: string, { matchCase, wholeWord }: SearchOptions): void {
+    this.setRecent(remember(this.recent, { text, matchCase, wholeWord }));
+  }
+
   private setRecent(searches: RecentSearch[]): void {
     void this.storage.update(RECENT_KEY, searches);
     this.post({ type: 'recent', searches });
@@ -330,12 +351,27 @@ export class Panel implements vscode.Disposable {
     }
   }
 
+  private async searchSides(id: number, options: SearchOptions, a: string, b: string): Promise<void> {
+    this.sidesRun?.abort();
+    const run = (this.sidesRun = new AbortController());
+    try {
+      this.post({ type: 'sides', id, result: await searchSides(this.git, options, a, b, run.signal) });
+    } catch (error) {
+      if (!isAbort(error)) this.post({ type: 'sides', id, error: messageOf(error) });
+    } finally {
+      // If one side failed, the other one is still running.
+      run.abort();
+    }
+  }
+
   dispose(): void {
     clearTimeout(this.refreshTimer);
     this.graphRun?.abort();
     this.containingRun?.abort();
     this.conflictsRun?.abort();
+    this.equalRun?.abort();
     this.searchRun?.abort();
+    this.sidesRun?.abort();
     vscode.Disposable.from(...this.subscriptions).dispose();
   }
 }
