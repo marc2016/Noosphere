@@ -2,8 +2,6 @@ import type { RepoState, ToolbarAction } from '../types.ts';
 import { S, format, h, icon } from './dom.ts';
 import { linked } from './tickets.ts';
 
-
-/** Drawn on a grid of 16 by 16. */
 const ICONS: Record<ToolbarAction, string> = {
   fetch: 'M4.5 10.5a3 3 0 0 1-.3-6 4 4 0 0 1 7.6.6 2.7 2.7 0 0 1 .2 5.4M8 7.5v6M5.8 11.4 8 13.6l2.2-2.2',
   pull: 'M8 2v8.5M4.5 7 8 10.5 11.5 7M3 13.5h10',
