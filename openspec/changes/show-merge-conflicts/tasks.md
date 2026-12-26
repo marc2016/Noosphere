@@ -12,4 +12,4 @@
 
 ## 3. Integration
 
-- [ ] 3.1 Try it in a real editor (code-server) in German
+- [x] 3.1 Try it in a real editor (code-server) in German
