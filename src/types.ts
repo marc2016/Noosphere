@@ -93,6 +93,26 @@ export interface Hit {
   files: HitFile[];
 }
 
+/** First and last line, counted from 1. */
+export interface LineRange {
+  start: number;
+  end: number;
+}
+
+/** What a commit changed in the lines or the file whose history is shown. */
+export interface FileChange {
+  commit: Commit;
+  path: string;
+  oldPath?: string;
+  /** Git status letter: A, M, D, R. */
+  status: string;
+  binary: boolean;
+  added: number;
+  removed: number;
+  /** The first changed lines. */
+  lines: HitLine[];
+}
+
 /** Where the word stands in the checked-out commit. */
 export interface Presence {
   files: number;

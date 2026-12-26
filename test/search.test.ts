@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseInput } from '../src/matcher.ts';
-import { findPresence, parsePath, searchHistory } from '../src/search.ts';
+import { parsePath } from '../src/patch.ts';
+import { findPresence, searchHistory } from '../src/search.ts';
 import type { Hit, SearchOptions } from '../src/types.ts';
 import { TestRepo } from './helpers.ts';
 
