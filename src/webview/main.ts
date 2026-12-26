@@ -474,6 +474,9 @@ function receive(message: ToWebview): void {
     case 'sides':
       compare.search.show(message.id, message.result, message.error);
       return;
+    case 'equal':
+      compare.showEqual(message.id, message.equal);
+      return;
     case 'error':
       errorBar.textContent = message.message;
       errorBar.hidden = false;

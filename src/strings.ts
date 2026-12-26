@@ -78,6 +78,8 @@ export function webviewStrings() {
     compareWith: l10n.t('Compare with'),
     onlyIn: l10n.t('Only in {0} ({1})'),
     noneOnlyIn: l10n.t('No commits that are missing on the other side.'),
+    equalIn: l10n.t('{0} also in {1}'),
+    equalTo: l10n.t('Same change as {0} in {1}'),
     sinceBase: l10n.t('Changes in {0} since the common ancestor'),
     direct: l10n.t('Direct difference'),
     filesView: l10n.t('File comparison'),

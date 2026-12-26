@@ -40,15 +40,18 @@ export class VirtualList<T> {
 
   select(index: number, reveal: boolean): void {
     this.selected = index;
-    if (reveal && index >= 0) {
-      const top = index * this.rowHeight;
-      const { scrollTop, clientHeight } = this.element;
-      this.content.style.height = `${this.items.length * this.rowHeight}px`;
-      if (top < scrollTop || top + this.rowHeight > scrollTop + clientHeight) {
-        this.element.scrollTop = top - (clientHeight - this.rowHeight) / 2;
-      }
-    }
+    if (reveal && index >= 0) this.reveal(index);
     this.update();
+  }
+
+  /** Scrolls to a row that is out of sight. */
+  reveal(index: number): void {
+    const top = index * this.rowHeight;
+    const { scrollTop, clientHeight } = this.element;
+    this.content.style.height = `${this.items.length * this.rowHeight}px`;
+    if (top < scrollTop || top + this.rowHeight > scrollTop + clientHeight) {
+      this.element.scrollTop = top - (clientHeight - this.rowHeight) / 2;
+    }
   }
 
   /** Renders on the next frame, so that bursts of changes cost little. */

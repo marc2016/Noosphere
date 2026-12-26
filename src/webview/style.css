@@ -362,6 +362,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .compare-commits section + section { border-left: 1px solid var(--border); }
 .compare-commits h3 { margin: 8px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compare-commits .author { display: none; }
+.compare-commits .meta { margin: -4px 12px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.equal > :is(.subject, .date) { opacity: 0.6; }
+.equal[aria-selected='true'] > * { opacity: 1; }
+.equal-mark { flex: none; display: inline-block; width: 18px; border-radius: 8px; color: var(--vscode-badge-foreground); background: var(--vscode-badge-background); font-size: 0.85em; font-weight: 700; line-height: 16px; text-align: center; }
+.row.counterpart { background: var(--vscode-list-inactiveSelectionBackground); }
 .compare-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; }
 .compare-mode select { max-width: 100%; }
 .compare-mode .meta { margin: 0; }
