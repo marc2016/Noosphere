@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isSearchable, parseInput } from '../src/matcher.ts';
+import { isSearchable, parseInput } from '../src/input.ts';
 import { parsePath } from '../src/patch.ts';
 import { findPresence, searchHistory } from '../src/search.ts';
 import type { Hit, SearchOptions } from '../src/types.ts';

@@ -27,7 +27,7 @@ While a search is narrowed, the result SHALL say to which files, authors and dat
 - **THEN** the summary names the later commit as first added and says that only `src/` was searched
 
 ### Requirement: Keywords are offered in a list
-The search field SHALL offer all keywords with an explanation in a list when it is entered, and the matching ones while typing. After `author:` it SHALL offer the authors of the loaded commits. The list SHALL work with mouse and keyboard.
+The search field SHALL offer all keywords with an explanation in a list when it is clicked or the down arrow is pressed, and the matching ones while typing. After `author:` it SHALL offer the authors of the loaded commits. The list SHALL work with mouse and keyboard.
 
 #### Scenario: Pick a keyword
 - **WHEN** the user clicks into the empty search field and picks `file:`

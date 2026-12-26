@@ -92,6 +92,13 @@ export class GraphView {
     return index === undefined ? undefined : this.rows[index]!.commit;
   }
 
+  /** Everyone who wrote a commit in the graph, with the number of commits, most first. */
+  authors(): [string, number][] {
+    const counts = new Map<string, number>();
+    for (const { commit } of this.rows) counts.set(commit.author, (counts.get(commit.author) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  }
+
   /** Names of the branches and tags at a commit. */
   refNames(hash: string): string[] {
     return (this.refs.get(hash) ?? []).map((ref) => ref.name);

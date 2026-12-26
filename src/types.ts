@@ -76,6 +76,13 @@ export interface SearchOptions extends SearchFilters {
   wholeWord: boolean;
 }
 
+/** A search as it was typed. */
+export interface RecentSearch {
+  text: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+}
+
 export interface HitLine {
   sign: '+' | '-';
   /** Line number in the new file for '+', in the old file for '-'. */
@@ -211,6 +218,8 @@ export type ToWebview =
   | { type: 'commits'; commits: Commit[] }
   | { type: 'graphDone'; truncated: boolean }
   | { type: 'show'; view: View; search?: string }
+  /** The last searches, newest first. */
+  | { type: 'recent'; searches: RecentSearch[] }
   | { type: 'hits'; id: number; hits: Hit[] }
   | { type: 'searchDone'; id: number; presence: Presence | null; error?: string }
   | { type: 'detail'; detail: CommitDetail }
@@ -225,7 +234,10 @@ export type FromWebview =
   | { type: 'action'; action: ToolbarAction }
   /** Ids of the branches to show and search. Empty for everything. */
   | { type: 'filter'; refs: string[] }
-  | { type: 'search'; id: number; options: SearchOptions }
+  /** Starts a search. The text is what was typed. */
+  | { type: 'search'; id: number; options: SearchOptions; text: string }
+  /** Removes a recent search, or all of them. */
+  | { type: 'forget'; text?: string }
   | { type: 'cancelSearch' }
   | { type: 'detail'; hash: string }
   /** Asks for the tickets between two commits. */

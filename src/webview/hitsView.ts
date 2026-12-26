@@ -49,9 +49,10 @@ export class HitsView {
     this.renderFilters();
   }
 
-  done(presence: Presence | null, filtered: boolean): void {
+  /** "filtered" is for the branch filter, "limited" for filters in the search itself. */
+  done(presence: Presence | null, filtered: boolean, limited: boolean): void {
     const note = filtered ? S.filterActive : '';
-    this.setStatus(this.hits.length ? note : filtered ? `${S.noHitsShort}. ${note}` : format(S.noHits, this.query));
+    this.setStatus(this.hits.length ? note : filtered || limited ? `${S.noHitsShort}. ${note}` : format(S.noHits, this.query));
     if (!this.content || !this.hits.length) return;
     // Newest first, so the first match of a kind is its latest one.
     const removed = this.hits.find((hit) => hit.kind === 'removed');

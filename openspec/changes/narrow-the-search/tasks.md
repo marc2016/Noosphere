@@ -7,10 +7,10 @@
 
 ## 2. View
 
-- [ ] 2.1 Offer keywords and authors in a list, by mouse and keyboard; verify that `npm run check` passes and every text is translated
-- [ ] 2.2 Say in the result what it is limited to, and name a date that cannot be read
-- [ ] 2.3 Describe the filters in the README and raise the version to 0.9.0; verify with `npm run package`
+- [x] 2.1 Offer keywords and authors in a list, by mouse and keyboard; verify that `npm run check` passes and every text is translated
+- [x] 2.2 Say in the result what it is limited to, and name a date that cannot be read
+- [x] 2.3 Describe the filters in the README and raise the version to 0.9.0; verify with `npm run package`
 
 ## 3. Integration
 
-- [ ] 3.1 Try the list and the filters in a real editor (code-server)
+- [x] 3.1 Try the list and the filters in a real editor (code-server)

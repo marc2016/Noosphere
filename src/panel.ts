@@ -6,15 +6,17 @@ import type { JiraSite } from './jira.ts';
 import { siteOf, type JiraAccount } from './jiraAccount.ts';
 import { runMenuAction, type MenuAction, type Place } from './menu.ts';
 import { loadPage } from './page.ts';
+import { forget, remember } from './recent.ts';
 import type { Repositories } from './repositories.ts';
 import { findPresence, searchHistory } from './search.ts';
 import { loadState } from './state.ts';
 import { ticketsBetween } from './ticketRange.ts';
 import { runToolbarAction } from './toolbar.ts';
-import type { FromWebview, Hit, MenuContext, Ref, SearchOptions, ToolbarAction, ToWebview, View } from './types.ts';
+import type { FromWebview, Hit, MenuContext, RecentSearch, Ref, SearchOptions, ToolbarAction, ToWebview, View } from './types.ts';
 
 const REFRESH_DELAY = 500;
 const HIT_INTERVAL = 100;
+const RECENT_KEY = 'recentSearches';
 
 export interface ShowRequest {
   view: View;
@@ -27,6 +29,8 @@ export class Panel implements vscode.Disposable {
   private readonly panel: vscode.WebviewPanel;
   private readonly repositories: Repositories;
   private readonly account: JiraAccount;
+  /** Keeps the recent searches of the workspace. */
+  private readonly storage: vscode.Memento;
   private readonly subscriptions: vscode.Disposable[] = [];
   private root: string | undefined;
   private ready = false;
@@ -43,9 +47,10 @@ export class Panel implements vscode.Disposable {
   private stateRun = 0;
   private busy = false;
 
-  constructor(extensionUri: vscode.Uri, repositories: Repositories, account: JiraAccount, onDispose: () => void) {
+  constructor(extensionUri: vscode.Uri, repositories: Repositories, account: JiraAccount, storage: vscode.Memento, onDispose: () => void) {
     this.repositories = repositories;
     this.account = account;
+    this.storage = storage;
     this.panel = vscode.window.createWebviewPanel('noosphere', 'Noosphere', vscode.ViewColumn.Active, {
       retainContextWhenHidden: true,
     });
@@ -139,6 +144,7 @@ export class Panel implements vscode.Disposable {
         this.pendingShow = undefined;
         this.root = request?.root;
         this.sendRepos(true);
+        this.post({ type: 'recent', searches: this.recent });
         if (request) this.show(request);
         return;
       }
@@ -151,8 +157,14 @@ export class Panel implements vscode.Disposable {
       case 'filter':
         this.filter = message.refs;
         return this.loadGraph();
-      case 'search':
+      case 'search': {
+        const { matchCase, wholeWord } = message.options;
+        this.setRecent(remember(this.recent, { text: message.text, matchCase, wholeWord }));
         return this.search(message.id, message.options);
+      }
+      case 'forget':
+        this.setRecent(message.text === undefined ? [] : forget(this.recent, message.text));
+        return;
       case 'cancelSearch':
         this.searchRun?.abort();
         return;
@@ -259,6 +271,15 @@ export class Panel implements vscode.Disposable {
         this.reportError(error);
       }
     }, REFRESH_DELAY);
+  }
+
+  private get recent(): RecentSearch[] {
+    return this.storage.get(RECENT_KEY, []);
+  }
+
+  private setRecent(searches: RecentSearch[]): void {
+    void this.storage.update(RECENT_KEY, searches);
+    this.post({ type: 'recent', searches });
   }
 
   private async search(id: number, options: SearchOptions): Promise<void> {
