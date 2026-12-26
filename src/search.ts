@@ -1,3 +1,4 @@
+import { authorArgs, inPeriod, pathArgs } from './filters.ts';
 import { Git } from './git.ts';
 import { ALL_REFS, COMMIT_FORMAT, parseCommit, recordReader } from './history.ts';
 import { matcher } from './matcher.ts';
@@ -6,6 +7,9 @@ import type { Commit, Hit, HitFile, HitLine, Presence, SearchOptions } from './t
 
 const MAX_LINES_PER_FILE = 20;
 const MAX_FILES_PER_HIT = 100;
+
+/** With paths, git would otherwise leave out branches that did not affect the result of a merge. */
+const FULL_HISTORY = ['--full-history'];
 
 /**
  * Finds the commits, by default on any branch, that changed how often a word
@@ -28,10 +32,12 @@ const searchCommits: Search = async (git, options, onHit, signal, revisions) => 
   const pattern = matcher(options);
   const reader = recordReader(6, (fields) => {
     const commit = parseCommit(fields);
-    const isMatch = [fields[5]!, commit.author].some((text) => text.search(pattern) >= 0) || isIdPrefix(options.query, commit.hash);
+    if (!inPeriod(commit, options)) return;
+    const isMatch = !options.query || [fields[5]!, commit.author].some((text) => text.search(pattern) >= 0) || isIdPrefix(options.query, commit.hash);
     if (isMatch) onHit({ commit, kind: 'commit', added: 0, removed: 0, files: [] });
   });
-  await git.stream(['log', ...revisions, '-z', `--format=${COMMIT_FORMAT}%x00%B`], reader.write, { signal });
+  const args = ['log', ...revisions, '-z', `--format=${COMMIT_FORMAT}%x00%B`, ...FULL_HISTORY, ...authorArgs(options), ...pathArgs(options)];
+  await git.stream(args, reader.write, { signal, pathspecs: true });
 };
 
 const isIdPrefix = (query: string, hash: string) => /^[0-9a-f]{4,}$/i.test(query) && hash.startsWith(query.toLowerCase());
@@ -41,7 +47,9 @@ const searchContent: Search = async (git, options, onHit, signal, revisions) => 
   // word boundaries, and "foo" becoming "foobar" leaves its count unchanged,
   // so whole words use -G, which reports every changed line with the text.
   const pick = options.wholeWord ? `-G${options.query.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')}` : `-S${options.query}`;
-  const parser = new HitParser(matcher(options), onHit);
+  const parser = new HitParser(matcher(options), (hit) => {
+    if (inPeriod(hit.commit, options)) onHit(hit);
+  });
   await git.stream(
     [
       'log',
@@ -51,9 +59,12 @@ const searchContent: Search = async (git, options, onHit, signal, revisions) => 
       ...PATCH_ARGS,
       // Shows merges only where the result differs from every parent.
       '--cc',
+      ...FULL_HISTORY,
+      ...authorArgs(options),
+      ...pathArgs(options),
     ],
     parser.write,
-    { signal },
+    { signal, pathspecs: true },
   );
   parser.end();
 };
@@ -118,12 +129,12 @@ class HitParser {
   }
 }
 
-/** How often the word occurs in the checked-out commit, or null without one. */
+/** How often the word occurs in the chosen files of the checked-out commit, or null without one. */
 export async function findPresence(git: Git, options: SearchOptions, signal?: AbortSignal): Promise<Presence | null> {
   const head = await git.run(['rev-parse', '--verify', '--quiet', 'HEAD'], { okCodes: [1], signal });
   if (!head) return null;
   const flags = ['--fixed-strings', ...(options.matchCase ? [] : ['-i']), ...(options.wholeWord ? ['-w'] : [])];
-  const output = await git.run(['grep', '--count', '-z', ...flags, '-e', options.query, head.trim()], { okCodes: [1], signal });
+  const output = await git.run(['grep', '--count', '-z', ...flags, '-e', options.query, head.trim(), ...pathArgs(options)], { okCodes: [1], signal, pathspecs: true });
   const counts = output.split('\n').filter(Boolean).map((line) => Number(line.slice(line.lastIndexOf('\0') + 1)));
   return { files: counts.length, lines: counts.reduce((a, b) => a + b, 0) };
 }

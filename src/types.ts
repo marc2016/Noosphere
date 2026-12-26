@@ -57,7 +57,18 @@ export interface RepoState {
   stashes: number;
 }
 
-export interface SearchOptions {
+/** Limits a search to some commits and files. Several files or authors mean any of them. */
+export interface SearchFilters {
+  /** Folders, files or patterns such as *.ts. */
+  files?: string[];
+  /** Parts of a name or an email address. */
+  authors?: string[];
+  /** Author dates in seconds since the epoch: from "since" on and before "until". */
+  since?: number;
+  until?: number;
+}
+
+export interface SearchOptions extends SearchFilters {
   query: string;
   /** 'commit' looks at the message, the author and the commit id. */
   scope: 'content' | 'commit';

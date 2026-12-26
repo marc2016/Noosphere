@@ -1,4 +1,4 @@
-import { CODE_PREFIX, matcher, parseInput } from '../matcher.ts';
+import { CODE_PREFIX, isSearchable, matcher, parseInput } from '../matcher.ts';
 import type { Commit, CommitDetail, FromWebview, Hit, SearchOptions, TicketRange, ToWebview, View } from '../types.ts';
 import { CompareView } from './compareView.ts';
 import { DetailView } from './detailView.ts';
@@ -86,7 +86,7 @@ form.addEventListener('submit', (event) => {
 });
 query.addEventListener('input', () => {
   updateSubmit();
-  if (!readOptions().query) clearSearch();
+  if (!isSearchable(readOptions())) clearSearch();
 });
 
 document.body.append(
@@ -213,13 +213,13 @@ function readOptions(): SearchOptions {
 }
 
 function sameOptions(a: SearchOptions, b: SearchOptions): boolean {
-  return a.query === b.query && a.scope === b.scope && a.matchCase === b.matchCase && a.wholeWord === b.wholeWord;
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Searches in the graph if it is open, and otherwise in the list of hits. */
 function startSearch(): void {
   const options = readOptions();
-  if (!options.query || !root) return;
+  if (!isSearchable(options) || !root) return;
   search = { id: ++searches, options, pattern: matcher(options), hits: new Map(), running: true };
   hits.start(options.query, search.pattern, options.scope === 'content');
   graph.setHits(search.hits, search.pattern);
