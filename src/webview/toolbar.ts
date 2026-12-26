@@ -1,5 +1,6 @@
 import type { RepoState, ToolbarAction } from '../types.ts';
 import { S, format, h } from './dom.ts';
+import { linked } from './tickets.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -67,11 +68,12 @@ export class Toolbar {
     this.render();
   }
 
-  private render(): void {
+  render(): void {
     const { state } = this;
     this.element.hidden = !state;
     if (!state) return;
-    this.branch.textContent = this.branch.title = state.branch ?? S.detached;
+    this.branch.title = state.branch ?? S.detached;
+    this.branch.replaceChildren(...(state.branch ? linked(state.branch) : [S.detached]));
     this.upstream.textContent = this.upstream.title = state.upstream?.name ?? (state.branch ? S.unpublished : '');
     const offers = offersFor(state);
     for (const [action, { element, count }] of Object.entries(this.buttons) as [ToolbarAction, Button][]) {

@@ -2,7 +2,7 @@
   "name": "noosphere",
   "displayName": "Noosphere",
   "description": "%description%",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "marc2016",
   "icon": "media/icon.png",
   "private": true,
@@ -29,6 +29,8 @@
       { "command": "noosphere.fileHistory", "category": "Noosphere", "title": "%command.fileHistory%" },
       { "command": "noosphere.stopHistory", "category": "Noosphere", "title": "%command.stopHistory%", "icon": "$(stop-circle)" },
       { "command": "noosphere.closeHistory", "category": "Noosphere", "title": "%command.closeHistory%", "icon": "$(close)" },
+      { "command": "noosphere.jira.connect", "category": "Noosphere", "title": "%command.jira.connect%" },
+      { "command": "noosphere.jira.disconnect", "category": "Noosphere", "title": "%command.jira.disconnect%" },
       { "command": "noosphere.graph.switch", "category": "Noosphere", "title": "%menu.switch%" },
       { "command": "noosphere.graph.checkoutTag", "category": "Noosphere", "title": "%menu.checkoutTag%" },
       { "command": "noosphere.graph.createBranch", "category": "Noosphere", "title": "%menu.createBranch%" },
@@ -116,6 +118,22 @@
           "default": 50000,
           "minimum": 100,
           "description": "%config.maxGraphCommits%"
+        },
+        "noosphere.jira.url": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "pattern": "^(\\s*https?://.+)?$",
+          "patternErrorMessage": "%config.jira.url.error%",
+          "markdownDescription": "%config.jira.url%"
+        },
+        "noosphere.jira.projects": {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true,
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "%config.jira.projects%"
         }
       }
     }

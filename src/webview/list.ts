@@ -8,12 +8,12 @@ export class VirtualList<T> {
   private readonly content: HTMLElement;
   private readonly rowHeight: number;
   private readonly renderRow: (item: T) => HTMLElement;
-  private readonly onSelect: (item: T) => void;
+  private readonly onSelect: (item: T, clicked: boolean) => void;
   private items: readonly T[] = [];
   private selected = -1;
   private frame = 0;
 
-  constructor(label: string, rowHeight: number, renderRow: (item: T) => HTMLElement, onSelect: (item: T) => void) {
+  constructor(label: string, rowHeight: number, renderRow: (item: T) => HTMLElement, onSelect: (item: T, clicked: boolean) => void) {
     this.rowHeight = rowHeight;
     this.renderRow = renderRow;
     this.onSelect = onSelect;
@@ -22,8 +22,11 @@ export class VirtualList<T> {
     this.element.addEventListener('scroll', () => this.update());
     this.element.addEventListener('keydown', (event) => this.onKey(event));
     this.content.addEventListener('click', (event) => {
-      const row = (event.target as Element).closest<HTMLElement>('.row');
-      if (row) this.choose(Number(row.dataset.index));
+      const target = event.target as Element;
+      // VS Code opens links itself.
+      if (target.closest('a')) return;
+      const row = target.closest<HTMLElement>('.row');
+      if (row) this.choose(Number(row.dataset.index), true);
     });
     new ResizeObserver(() => this.update()).observe(this.element);
   }
@@ -80,7 +83,7 @@ export class VirtualList<T> {
     this.content.replaceChildren(...rows);
   }
 
-  private choose(index: number): void {
+  private choose(index: number, clicked = false): void {
     const item = this.items[index];
     if (!item || index === this.selected) return;
     const top = index * this.rowHeight;
@@ -89,7 +92,7 @@ export class VirtualList<T> {
     else if (top + this.rowHeight > scrollTop + clientHeight) this.element.scrollTop = top + this.rowHeight - clientHeight;
     this.selected = index;
     this.update();
-    this.onSelect(item);
+    this.onSelect(item, clicked);
   }
 
   private onKey(event: KeyboardEvent): void {

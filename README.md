@@ -8,6 +8,7 @@ A VS Code extension for exploring the history of a Git repository.
 - **Branch comparison:** the commits that exist only on one side, and the files that differ, either since the common ancestor or directly. *Files* shows only the files that differ.
 - **Fetch, pull and push:** the bar at the top shows the checked-out branch and how many commits are waiting on either side. It also creates branches and stashes changes.
 - **Actions in the graph:** right-click a commit, branch or tag to switch branches, create branches and tags, merge, cherry-pick, revert, rename, delete or push.
+- **Jira links:** ticket keys such as `ABC-123` in commit messages and branch names open the ticket in the browser, once you have [set the address of Jira](#jira-links).
 
 Clicking a commit opens a panel on the right with its message, date, author, committer and changed files. Clicking a file or a matching line opens VS Code's diff editor.
 
@@ -56,6 +57,26 @@ The numbers on Pull and Push are as of the last fetch.
 | Tag | Check it out, push, delete, copy name |
 
 Noosphere asks before it merges, cherry-picks, reverts, deletes or pushes. It never pushes by force and never deletes anything on a remote. If a merge, cherry-pick or revert stops at a conflict, it can be aborted.
+
+### Jira links
+
+Enter the address of your Jira in the settings, for example:
+
+```json
+"noosphere.jira.url": "https://example.atlassian.net",
+"noosphere.jira.projects": ["ABC"]
+```
+
+Keys in commit messages and in the names of branches and tags become links, and the commit details list all tickets of a commit. The list of projects is optional. Without it, everything that looks like a key in capital letters is linked, which includes `UTF-8`. With it, only these projects are linked, also in small letters as in `feature/abc-123`. For the links, Noosphere only opens the address and never talks to Jira itself.
+
+To see which tickets were worked on between two commits, open one of them, choose *Jira tickets up to another commit…* in its details and click the other. Noosphere lists every ticket named after the older commit up to and including the newer one, with its commits, and copies the list on request, as links where the target knows them. For two branches or tags, use the button *Jira tickets* in the comparison.
+
+To see the names of the tickets as well, run `Noosphere: Connect to Jira`:
+
+- **Jira Cloud** asks for your email address and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens). A token with the scope `read:jira-work` is enough.
+- **Jira Data Center** asks for a personal access token from your profile in Jira.
+
+VS Code keeps the token in the secret storage of your system. Noosphere only reads the names of tickets and changes nothing in Jira. `Noosphere: Remove Login to Jira` removes the token.
 
 The interface is available in English and German and follows VS Code's display language.
 

@@ -2,6 +2,7 @@ import type { Hit, HitKind, Presence } from '../types.ts';
 import { S, day, dayAndTime, format, h, highlight } from './dom.ts';
 import { hitBadge } from './graphView.ts';
 import { VirtualList } from './list.ts';
+import { linked } from './tickets.ts';
 
 type Filter = 'all' | HitKind;
 
@@ -12,7 +13,7 @@ export class HitsView {
   private readonly summary = h('div', { className: 'summary', hidden: true });
   private readonly filters = h('div', { className: 'filters', hidden: true });
   private readonly list: VirtualList<Hit>;
-  private readonly onSelect: (hit: Hit) => void;
+  private readonly onSelect: (hit: Hit, clicked: boolean) => void;
   private pattern = /(?!)/g;
   private query = '';
   private content = true;
@@ -20,7 +21,7 @@ export class HitsView {
   private visible: Hit[] = [];
   private filter: Filter = 'all';
 
-  constructor(onSelect: (hit: Hit) => void) {
+  constructor(onSelect: (hit: Hit, clicked: boolean) => void) {
     this.onSelect = onSelect;
     this.list = new VirtualList(S.hits, 46, (hit: Hit) => this.renderRow(hit), onSelect);
     this.list.element.hidden = true;
@@ -75,6 +76,11 @@ export class HitsView {
     this.list.select(this.visible.findIndex((hit) => hit.commit.hash === hash), false);
   }
 
+  /** Draws the visible rows again. */
+  update(): void {
+    this.list.update();
+  }
+
   private setStatus(text: string): void {
     this.status.textContent = text;
     this.status.hidden = !text;
@@ -98,7 +104,7 @@ export class HitsView {
       this.applyFilter();
       this.renderFilters();
     }
-    this.onSelect(hit);
+    this.onSelect(hit, true);
     this.list.select(this.visible.indexOf(hit), true);
   }
 
@@ -143,7 +149,7 @@ export class HitsView {
         'div',
         { className: 'hit-title' },
         hitBadge(hit),
-        h('span', { className: 'subject' }, ...(hit.kind === 'commit' ? highlight(commit.subject, this.pattern) : [commit.subject])),
+        h('span', { className: 'subject' }, ...linked(commit.subject, hit.kind === 'commit' ? this.pattern : undefined)),
         h('span', { className: 'author' }, ...(hit.kind === 'commit' ? highlight(commit.author, this.pattern) : [commit.author])),
         h('span', { className: 'date', title: dayAndTime(commit.date) }, day(commit.date)),
       ),

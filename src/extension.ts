@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { CommitContentProvider, SCHEME } from './content.ts';
 import { HistoryView } from './historyView.ts';
+import { JiraAccount, siteOf } from './jiraAccount.ts';
 import { MENU_ACTIONS } from './menu.ts';
 import { Panel, type ShowRequest } from './panel.ts';
 import { Repositories } from './repositories.ts';
@@ -8,13 +9,20 @@ import type { MenuContext } from './types.ts';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const repositories = await Repositories.create();
+  const account = new JiraAccount(context.secrets);
   let panel: Panel | undefined;
 
   const history = new HistoryView(context.extensionUri, repositories);
 
   const show = (request: ShowRequest) => {
-    panel ??= new Panel(context.extensionUri, repositories, () => (panel = undefined));
+    panel ??= new Panel(context.extensionUri, repositories, account, () => (panel = undefined));
     panel.show(request);
+  };
+
+  /** Jira of the repository on display. */
+  const jira = () => {
+    const root = panel?.currentRoot ?? repositories.list()[0]?.root;
+    return root ? siteOf(root) : null;
   };
 
   const status = vscode.window.createStatusBarItem('noosphere.open', vscode.StatusBarAlignment.Left, 0);
@@ -49,6 +57,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('noosphere.fileHistory', () => history.show(false)),
     vscode.commands.registerCommand('noosphere.stopHistory', () => history.stop()),
     vscode.commands.registerCommand('noosphere.closeHistory', () => history.close()),
+    vscode.commands.registerCommand('noosphere.jira.connect', () => account.connect(jira())),
+    vscode.commands.registerCommand('noosphere.jira.disconnect', () => account.disconnect(jira())),
     ...MENU_ACTIONS.map((action) =>
       // Without a context the command was not called from the menu.
       vscode.commands.registerCommand(`noosphere.graph.${action}`, (context?: MenuContext) => context?.hash && panel?.runAction(action, context)),
