@@ -11,7 +11,7 @@ test('finds the branches that contain a commit, the checked-out one first', asyn
   repo.run('switch', '-q', '-c', 'side');
   const side = repo.commit('side');
   repo.run('switch', '-q', 'main');
-  assert.deepEqual(await loadContaining(repo.git, root), { hash: root, branches: ['main', 'a-old', 'side'], remotes: [], tags: [] });
+  assert.deepEqual(await loadContaining(repo.git, root), { hash: root, current: 'main', branches: ['main', 'a-old', 'side'], remotes: [], tags: [] });
   assert.deepEqual((await loadContaining(repo.git, second)).branches, ['main', 'side']);
   assert.deepEqual((await loadContaining(repo.git, side)).branches, ['side']);
 });

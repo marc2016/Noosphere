@@ -1,4 +1,5 @@
-import type { Commit, CommitDetail, FromWebview, Hit, HitFile } from '../types.ts';
+import type { Commit, CommitDetail, Containing, FromWebview, Hit, HitFile } from '../types.ts';
+import { ContainingView } from './containingView.ts';
 import { S, dayAndTime, format, h, highlight } from './dom.ts';
 import { fileList } from './files.ts';
 import { hasJira, linked, nameOf, requestNames, ticketLink, ticketsIn } from './tickets.ts';
@@ -30,6 +31,7 @@ interface RangeState {
 export class DetailView {
   readonly element = h('aside', { className: 'detail', hidden: true });
   private readonly callbacks: Callbacks;
+  private readonly containing = new ContainingView();
 
   constructor(callbacks: Callbacks) {
     this.callbacks = callbacks;
@@ -60,12 +62,13 @@ export class DetailView {
     ];
   }
 
-  render(commit: Commit, detail: CommitDetail | undefined, hit: Hit | undefined, pattern: RegExp | undefined, range: RangeState): void {
+  render(commit: Commit, detail: CommitDetail | undefined, containing: Containing | undefined, hit: Hit | undefined, pattern: RegExp | undefined, range: RangeState): void {
     const { send, openCommit, hasCommit, refNames, close } = this.callbacks;
     const [, ...body] = (detail?.message ?? '').split('\n');
     const mark = (text: string) => linked(text, hit?.kind === 'commit' ? pattern : undefined);
     const tickets = ticketsIn([detail?.message ?? commit.subject, ...refNames(commit.hash)]);
     requestNames(tickets, (keys) => send({ type: 'names', keys }));
+    this.containing.update(commit.hash, containing);
     const { scrollTop } = this.element;
     const person = (name: string, email: string | undefined) => `${name}${email ? ` <${email}>` : ''}`;
     const entry = (label: string, ...content: (Node | string)[]) => [h('dt', {}, label), h('dd', {}, ...content)];
@@ -92,6 +95,7 @@ export class DetailView {
             )
           : []),
       ),
+      this.containing.element,
       ...this.rangeButtons(commit, range),
       ...(detail && hit?.files.length ? this.matches(detail, hit, pattern!) : []),
       ...(detail

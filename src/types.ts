@@ -158,6 +158,8 @@ export interface CommitDetail {
 /** Names of the branches and tags whose history includes a commit. */
 export interface Containing {
   hash: string;
+  /** The checked-out branch, if it contains the commit. */
+  current?: string;
   /** The checked-out branch comes first. */
   branches: string[];
   remotes: string[];
@@ -213,6 +215,7 @@ export type ToWebview =
   | { type: 'hits'; id: number; hits: Hit[] }
   | { type: 'searchDone'; id: number; presence: Presence | null; error?: string }
   | { type: 'detail'; detail: CommitDetail }
+  | { type: 'containing'; containing: Containing }
   | { type: 'tickets'; id: number; range?: TicketRange; error?: string }
   | { type: 'comparison'; id: number; comparison?: Comparison; error?: string }
   | { type: 'error'; message: string };
@@ -227,6 +230,8 @@ export type FromWebview =
   | { type: 'search'; id: number; options: SearchOptions }
   | { type: 'cancelSearch' }
   | { type: 'detail'; hash: string }
+  /** Asks which branches and tags contain a commit. */
+  | { type: 'containing'; hash: string }
   /** Asks for the tickets between two commits. */
   | { type: 'tickets'; id: number; a: string; b: string }
   /** Asks for the names of tickets. */

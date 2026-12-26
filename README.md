@@ -10,7 +10,7 @@ A VS Code extension for exploring the history of a Git repository.
 - **Actions in the graph:** right-click a commit, branch or tag to switch branches, create branches and tags, merge, cherry-pick, revert, rename, delete or push.
 - **Jira links:** ticket keys such as `ABC-123` in commit messages and branch names open the ticket in the browser, once you have [set the address of Jira](#jira-links).
 
-Clicking a commit opens a panel on the right with its message, date, author, committer and changed files. Clicking a file or a matching line opens VS Code's diff editor.
+Clicking a commit opens a panel on the right with its message, date, author, committer and changed files. It also names the branches that contain the commit and the first tag it was in. Clicking a file or a matching line opens VS Code's diff editor.
 
 ## Installation
 

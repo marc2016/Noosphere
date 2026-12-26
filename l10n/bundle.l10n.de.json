@@ -179,5 +179,11 @@
   "Enter the address of Jira in the settings first.": "Trag zuerst die Adresse von Jira in den Einstellungen ein.",
   "API token. The button at the top right opens the page where you create one.": "API-Token. Der Knopf oben rechts öffnet die Seite, auf der du eins erstellst.",
   "Personal access token. You create it in your profile in Jira.": "Persönliches Zugriffstoken. Du erstellst es in Jira in deinem Profil.",
-  "Create an API token": "API-Token erstellen"
+  "Create an API token": "API-Token erstellen",
+  "First in": "Zuerst in",
+  "Not in any tag yet": "Noch in keinem Tag",
+  "Not on any branch": "Auf keinem Branch",
+  "+{0} more": "+{0} weitere",
+  "More tags": "Weitere Tags",
+  "Show less": "Weniger anzeigen"
 }

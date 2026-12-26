@@ -37,3 +37,16 @@ export function highlight(text: string, pattern: RegExp): Child[] {
   parts.push(text.slice(end));
   return parts;
 }
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** A line drawing on a grid of 16 by 16. */
+export function icon(path: string): Element {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const shape = document.createElementNS(SVG, 'path');
+  shape.setAttribute('d', path);
+  svg.append(shape);
+  return svg;
+}

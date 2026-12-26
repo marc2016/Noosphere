@@ -6,6 +6,7 @@ export async function loadContaining(git: Git, hash: string, signal?: AbortSigna
   // A tag with a message has its commit in the fields with an asterisk.
   const format = ['refname', 'HEAD', 'symref', 'committerdate:unix', '*committerdate:unix', 'creatordate:unix'].map((field) => `%(${field})`).join('%00');
   const list = await git.run(['for-each-ref', `--contains=${hash}`, `--format=${format}`, 'refs/heads', 'refs/remotes', 'refs/tags'], { signal });
+  let current: string | undefined;
   const branches: string[] = [];
   const remotes: string[] = [];
   const tags: { name: string; commit: number; created: number }[] = [];
@@ -17,10 +18,10 @@ export async function loadContaining(git: Git, hash: string, signal?: AbortSigna
     const name = match[2]!;
     if (match[1] === 'tags') tags.push({ name, commit: Number(peeled || own || created), created: Number(created) });
     else if (match[1] === 'remotes') remotes.push(name);
-    else if (head === '*') branches.unshift(name);
+    else if (head === '*') branches.unshift((current = name));
     else branches.push(name);
   }
   // By the date of the tagged commit, because an old version may have been tagged late.
   tags.sort((a, b) => a.commit - b.commit || a.created - b.created);
-  return { hash, branches, remotes, tags: tags.map((tag) => tag.name) };
+  return { hash, ...(current && { current }), branches, remotes, tags: tags.map((tag) => tag.name) };
 }
