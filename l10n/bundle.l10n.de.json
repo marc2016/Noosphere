@@ -233,5 +233,21 @@
   "1 place": "1 Stelle",
   "{0} places": "{0} Stellen",
   "Moved or replaced in different ways": "Unterschiedlich verschoben oder ersetzt",
-  "Checking for merge conflicts…": "Merge-Konflikte werden geprüft …"
+  "Checking for merge conflicts…": "Merge-Konflikte werden geprüft …",
+  "{0} commits selected": "{0} Commits ausgewählt",
+  "Difference": "Unterschied",
+  "From {0} to {1}": "Von {0} zu {1}",
+  "Select exactly two commits to compare them.": "Wähle genau zwei Commits aus, um sie zu vergleichen.",
+  "Jira tickets between the two": "Jira-Tickets dazwischen",
+  "Copy commit IDs": "Commit-IDs kopieren",
+  "Copy commit messages": "Commit-Nachrichten kopieren",
+  "Not possible because a merge is selected.": "Nicht möglich, weil ein Merge ausgewählt ist.",
+  "Apply {0} commits to {1}?": "{0} Commits auf {1} anwenden?",
+  "The oldest comes first.": "Der älteste kommt zuerst.",
+  "Revert {0} commits on {1}?": "{0} Commits auf {1} rückgängig machen?",
+  "For each of them, this adds a commit that undoes its changes. The newest comes first.": "Für jeden davon entsteht ein Commit, der seine Änderungen aufhebt. Der neueste kommt zuerst.",
+  "Continue": "Fortsetzen",
+  "Not all of the selected commits are done, because one of them has conflicts. Resolve and stage them in the Source Control view, then continue with the rest. Aborting goes back to the state before the first one.": "Noch sind nicht alle ausgewählten Commits fertig, weil einer davon Konflikte hat. Löse sie in der Quellcodeverwaltung, stage das Ergebnis und setze dann mit den übrigen fort. Abbrechen stellt den Stand vor dem ersten wieder her.",
+  "There is nothing to continue any more.": "Es gibt nichts mehr fortzusetzen.",
+  "Stopped, but the commits made so far are still there, because the branch has changed in the meantime.": "Abgebrochen. Die bisher erstellten Commits sind aber noch da, weil sich der Branch inzwischen geändert hat."
 }

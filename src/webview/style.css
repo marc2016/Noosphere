@@ -168,6 +168,16 @@ main { flex: 1; display: flex; min-height: 0; }
 .detail > .placeholder { padding: 12px 0 0; }
 .close { float: right; margin: -4px -4px 0 8px; }
 
+/* Several selected commits */
+.graph-view .row { user-select: none; }
+.selected-commits { margin: 0 -12px; }
+.selected-commits button { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 12px; border: 0; background: none; text-align: left; }
+.selected-commits button:hover { background: var(--vscode-list-hoverBackground); }
+.selected-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.secondary { padding: 3px 10px; border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
+.secondary:hover:enabled { background: var(--vscode-button-secondaryHoverBackground); }
+.secondary:disabled { opacity: 0.5; }
+
 /* Branches and tags that contain the commit */
 .containing { --lane-color: var(--lane-0); margin: 12px 0; }
 .containing-row { display: flex; gap: 7px; margin: 6px 0; line-height: 20px; }

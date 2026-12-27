@@ -6,7 +6,7 @@ import { loadContaining } from './contains.ts';
 import { iconRoots, loadFileIcons, onDidChangeFileIcons } from './fileIcons.ts';
 import type { Git } from './git.ts';
 import { findEqual } from './equal.ts';
-import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
+import { ALL_REFS, compare, diffFiles, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
 import type { JiraSite } from './jira.ts';
 import { siteOf, type JiraAccount } from './jiraAccount.ts';
 import { runMenuAction, type MenuAction, type Place } from './menu.ts';
@@ -217,6 +217,15 @@ export class Panel implements vscode.Disposable {
         }
         return;
       }
+      case 'difference':
+        try {
+          this.post({ type: 'difference', id: message.id, files: await diffFiles(this.git, message.from, message.to) });
+        } catch (error) {
+          this.post({ type: 'difference', id: message.id, error: messageOf(error) });
+        }
+        return;
+      case 'commitsAction':
+        return this.act((place) => runMenuAction(message.action, { hash: message.hashes[0]!, hashes: message.hashes }, place));
       case 'tickets':
         try {
           const site = this.jira;

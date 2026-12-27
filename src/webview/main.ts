@@ -10,6 +10,7 @@ import { GraphView } from './graphView.ts';
 import { HitsView } from './hitsView.ts';
 import { hasJira, setJira, setNames } from './tickets.ts';
 import { rangeContent } from './rangeView.ts';
+import { selectionContent, type Selection } from './selectionView.ts';
 import { SearchList } from './searchList.ts';
 import { Toolbar } from './toolbar.ts';
 
@@ -31,9 +32,12 @@ let rangeStart: Commit | undefined;
 /** The tickets between two commits. Hidden while a commit was opened from the list. */
 let range: { id: number; a: string; b: string; result?: TicketRange; error?: string; hidden: boolean } | undefined;
 let ranges = 0;
+/** Several selected commits, newest first, and for two of them the files that differ. */
+let several: Selection | undefined;
+let differences = 0;
 let view: View = 'graph';
 
-const graph = new GraphView((commit, clicked) => choose(commit, 'graph', clicked));
+const graph = new GraphView((commit, clicked) => choose(commit, 'graph', clicked), (commits) => selectSeveral(commits));
 const hits = new HitsView((hit, clicked) => choose(hit.commit, 'hits', clicked));
 const compare = new CompareView(send, (commit, clicked) => choose(commit, 'compare', clicked), (a, b) => showRange(a, b), () => {
   renderDetail();
@@ -162,7 +166,7 @@ function showView(next: View): void {
   const isComparison = view === 'compare' || view === 'files';
   compare.setVisible(isComparison, view === 'files');
   renderDetail();
-  if (view === 'graph') graph.select(selected?.commit.hash, true);
+  if (view === 'graph') graph.showSelection(true);
   filter.element.hidden = isComparison;
   renderLimits();
   updateSubmit();
@@ -183,6 +187,7 @@ function choose(commit: Commit, source: View, clicked: boolean): void {
 
 function select(commit: Commit, source?: View): void {
   selected = { commit };
+  several = undefined;
   if (range) range.hidden = true;
   if (source !== 'graph') graph.select(commit.hash, true);
   if (source !== 'hits') hits.select(commit.hash);
@@ -193,8 +198,21 @@ function select(commit: Commit, source?: View): void {
   send({ type: 'containing', hash: commit.hash });
 }
 
-function deselect(): void {
+/** Several commits were selected in the graph. */
+function selectSeveral(commits: Commit[]): void {
   selected = rangeStart = range = undefined;
+  several = { id: ++differences, commits };
+  hits.select(undefined);
+  compare.clearSelection();
+  detail.element.scrollTop = 0;
+  renderDetail();
+  updateNavigation();
+  const [to, from, ...more] = commits;
+  if (from && to && !more.length) send({ type: 'difference', id: several.id, from: from.hash, to: to.hash });
+}
+
+function deselect(): void {
+  selected = several = rangeStart = range = undefined;
   graph.select(undefined, false);
   hits.select(undefined);
   compare.clearSelection();
@@ -219,7 +237,14 @@ function renderDetail(): void {
   if (range && !range.hidden && view !== 'files') {
     const { result, error } = range;
     const swap = () => result && showRange(result.to, result.from);
-    detail.show(rangeContent(result, error, { send, openCommit, hasCommit: (hash) => graph.commit(hash) !== undefined, close: () => deselect(), swap }));
+    const close = () => {
+      if (!several) return deselect();
+      range = undefined;
+      renderDetail();
+    };
+    detail.show(rangeContent(result, error, { send, openCommit, hasCommit: (hash) => graph.commit(hash) !== undefined, close, swap }));
+  } else if (several && view !== 'files') {
+    detail.show(selectionContent(several, { send, openCommit, showTickets: showRange, onBranch: graph.onBranch, close: () => deselect() }));
   } else if (selected && view !== 'files') {
     const { hash } = selected.commit;
     const hit = view === 'compare' ? compare.search.hit(hash) : search?.hits.get(hash);
@@ -370,7 +395,7 @@ function receive(message: ToWebview): void {
       if (message.current) repoSelect.value = message.current;
       if (message.current !== (root ?? null)) {
         root = message.current ?? undefined;
-        refresh = selected = rangeStart = range = undefined;
+        refresh = selected = several = rangeStart = range = undefined;
         toolbar.setState(undefined);
         clearSearch();
         applyGraphStart({ type: 'graphStart', root: '', refs: [], filter: [], shallow: false });
@@ -470,6 +495,12 @@ function receive(message: ToWebview): void {
       if (message.id !== range?.id) return;
       range.result = message.range;
       range.error = message.error;
+      renderDetail();
+      return;
+    case 'difference':
+      if (message.id !== several?.id) return;
+      several.files = message.files;
+      several.error = message.error;
       renderDetail();
       return;
     case 'comparison':

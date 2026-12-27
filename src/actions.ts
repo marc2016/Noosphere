@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve as absolute } from 'node:path';
 import { GitError, type Git } from './git.ts';
 import type { Ref } from './types.ts';
 
@@ -85,6 +87,12 @@ export async function upstreamRemote(git: Git, branch: string): Promise<string |
   return line?.split('\0')[1] || undefined;
 }
 
+/** The messages of several commits, in the given order. */
+export async function commitMessages(git: Git, hashes: string[]): Promise<string[]> {
+  const text = await git.run(['log', '--no-walk=unsorted', '-z', '--format=%B', '--stdin'], { input: hashes.join('\n') });
+  return text.split('\0').slice(0, hashes.length).map((message) => message.trimEnd());
+}
+
 export async function commitMessage(git: Git, hash: string): Promise<string> {
   return (await git.run(['show', '-s', '--format=%B', '--end-of-options', hash])).trimEnd();
 }
@@ -121,6 +129,62 @@ export async function bringIn(git: Git, operation: Operation, revision: string):
   }
   return { result: (await resolve(git, 'HEAD')) === before ? 'unchanged' : 'done' };
 }
+
+export type SequenceOperation = Exclude<Operation, 'merge'>;
+
+/** Without an editor, because Git would otherwise ask for the message of a commit that had conflicts. */
+const NO_EDITOR = { env: { GIT_EDITOR: 'true' } };
+
+/**
+ * Applies or reverts several commits in the given order. No other operation may be waiting.
+ * Commits whose changes are already there are skipped. If Git refuses one, all are undone.
+ */
+export function bringInAll(git: Git, operation: SequenceOperation, hashes: string[]): Promise<Outcome> {
+  return runSequence(git, operation, [...(operation === 'revert' ? ['--no-edit'] : []), ...hashes]);
+}
+
+/** Goes on after the conflicts were resolved, whether the result was committed or only staged. */
+export async function continueSequence(git: Git, operation: SequenceOperation): Promise<Outcome> {
+  return (await unmerged(git)) ? { result: 'conflict', stopped: { operation, hash: '' } } : runSequence(git, operation, ['--continue']);
+}
+
+async function runSequence(git: Git, operation: SequenceOperation, args: string[]): Promise<Outcome> {
+  const before = await resolve(git, 'HEAD');
+  for (let next = args; ; next = ['--skip']) {
+    try {
+      await git.run([operation, ...next], NO_EDITOR);
+      return { result: (await resolve(git, 'HEAD')) === before ? 'unchanged' : 'done' };
+    } catch (error) {
+      const stopped = await stoppedOperation(git);
+      if (await unmerged(git)) return { result: 'conflict', stopped: stopped ?? { operation, hash: '' } };
+      const waiting = !!(await waitingSequence(git));
+      const nothingStaged = (await git.stream(['diff', '--cached', '--quiet'], () => {}, { okCodes: [1] })) === 0;
+      if (waiting && nothingStaged && (stopped || (error instanceof GitError && !error.stderr.trim()))) continue;
+      if (waiting) await git.run([operation, '--abort']);
+      throw error;
+    }
+  }
+}
+
+/** The cherry-pick or revert of several commits that is not finished, even if no conflict is open. */
+export async function waitingSequence(git: Git): Promise<SequenceOperation | undefined> {
+  const todo = await sequencerFile(git, 'todo');
+  if (!existsSync(todo)) return undefined;
+  return readFileSync(todo, 'utf8').startsWith('revert') ? 'revert' : 'cherry-pick';
+}
+
+/** Undoes all commits of the sequence. Returns false if Git kept them, because others were made in between. */
+export async function abortSequence(git: Git, operation: SequenceOperation): Promise<boolean> {
+  const before = readFileSync(await sequencerFile(git, 'head'), 'utf8').trim();
+  await git.run([operation, '--abort']);
+  return (await resolve(git, 'HEAD')) === before;
+}
+
+async function sequencerFile(git: Git, name: string): Promise<string> {
+  return absolute(git.root, (await git.run(['rev-parse', '--git-path', `sequencer/${name}`])).trim());
+}
+
+const unmerged = async (git: Git) => !!(await git.run(['ls-files', '--unmerged']));
 
 /** Restores the state before. Returns false if the operation is no longer waiting. */
 export async function abort(git: Git, stopped: Stopped): Promise<boolean> {

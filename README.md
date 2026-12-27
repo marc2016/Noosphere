@@ -14,6 +14,8 @@ Clicking a commit opens a panel on the right with its message, author, date, tic
 
 Files carry the same icons as in the Explorer: Noosphere uses the file icon theme that you chose in VS Code (`Preferences: File Icon Theme`).
 
+To select several commits, click them with Ctrl (Cmd on a Mac), or with Shift for everything in between. For two commits, the panel shows the files that differ between them. All selected commits can be cherry-picked, reverted or copied at once.
+
 ## Installation
 
 Download `noosphere-<version>.vsix` from the [latest release](https://github.com/marc2016/Noosphere/releases/latest). In VS Code, run `Extensions: Install from VSIX...` and choose the file, or use the command line:
@@ -54,11 +56,12 @@ The numbers on Pull and Push are as of the last fetch.
 | Right-click on | |
 | --- | --- |
 | Commit | Create a branch or tag here, check it out, cherry-pick, revert, copy ID or message |
+| Several selected commits | Cherry-pick or revert all of them, copy their IDs or messages |
 | Branch | Switch to it, merge it into the current branch, rename, push, delete, copy name |
 | Remote branch | Switch to it as a local branch, merge it into the current branch, copy name |
 | Tag | Check it out, push, delete, copy name |
 
-Noosphere asks before it merges, cherry-picks, reverts, deletes or pushes. It never pushes by force and never deletes anything on a remote. If a merge, cherry-pick or revert stops at a conflict, it can be aborted.
+Noosphere asks before it merges, cherry-picks, reverts, deletes or pushes. It never pushes by force and never deletes anything on a remote. If a merge, cherry-pick or revert stops at a conflict, it can be aborted. With several commits, you can also continue with the rest once the conflict is resolved, and aborting undoes all of them.
 
 ### Narrowing the search
 
@@ -91,7 +94,7 @@ Enter the address of your Jira in the settings, for example:
 
 Keys in commit messages and in the names of branches and tags become links, and the commit details list all tickets of a commit. The list of projects is optional. Without it, everything that looks like a key in capital letters is linked, which includes `UTF-8`. With it, only these projects are linked, also in small letters as in `feature/abc-123`. For the links, Noosphere only opens the address and never talks to Jira itself.
 
-To see which tickets were worked on between two commits, open one of them, choose *Jira tickets up to another commit…* in the menu `⋯` of its details and click the other. Noosphere lists every ticket named after the older commit up to and including the newer one, with its commits, and copies the list on request, as links where the target knows them. For two branches or tags, use the button *Jira tickets* in the comparison.
+To see which tickets were worked on between two commits, open one of them, choose *Jira tickets up to another commit…* in the menu `⋯` of its details and click the other. Or select both and choose *Jira tickets between the two*. Noosphere lists every ticket named after the older commit up to and including the newer one, with its commits, and copies the list on request, as links where the target knows them. For two branches or tags, use the button *Jira tickets* in the comparison.
 
 To see the names of the tickets as well, run `Noosphere: Connect to Jira`:
 
