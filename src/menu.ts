@@ -8,9 +8,9 @@ import type { MenuContext, Ref } from './types.ts';
 /** Entries of the graph's context menu. Each is a command "noosphere.graph.<action>". */
 export const MENU_ACTIONS = [
   'switch', 'checkoutTag', 'checkoutCommit', 'createBranch', 'createTag',
-  'merge', 'cherryPick', 'revert',
+  'merge', 'cherryPick', 'revert', 'cherryPickAll', 'revertAll',
   'renameBranch', 'pushBranch', 'deleteBranch', 'pushTag', 'deleteTag',
-  'copyName', 'copyHash', 'copyMessage',
+  'copyName', 'copyHash', 'copyMessage', 'copyHashes', 'copyMessages',
 ] as const;
 export type MenuAction = (typeof MENU_ACTIONS)[number];
 
@@ -24,7 +24,7 @@ export interface Place {
 }
 
 /** Asks what is needed, runs the action and reports the result. Throws Git's reason if it is refused. */
-export async function runMenuAction(action: MenuAction, { hash, ref: id }: MenuContext, place: Place): Promise<void> {
+export async function runMenuAction(action: MenuAction, { hash, hashes = [hash], ref: id }: Pick<MenuContext, 'hash' | 'hashes' | 'ref'>, place: Place): Promise<void> {
   const { git } = place;
   // The graph may be out of date, so the repository decides what the id stands for.
   const refs = await loadRefs(git);
@@ -76,6 +76,13 @@ export async function runMenuAction(action: MenuAction, { hash, ref: id }: MenuC
     case 'revert':
       if (await confirm(vscode.l10n.t('Revert commit {0} on {1}?', short, currentBranch(refs)), vscode.l10n.t('Revert'), vscode.l10n.t('This adds a commit that undoes its changes.'))) await bringIn(place, 'revert', hash);
       return;
+    // The commits come newest first. They are applied in the order they were made and reverted in the opposite one.
+    case 'cherryPickAll':
+      if (await confirm(vscode.l10n.t('Apply {0} commits to {1}?', hashes.length, currentBranch(refs)), vscode.l10n.t('Cherry-Pick'), vscode.l10n.t('The oldest comes first.'))) await bringInAll(place, 'cherry-pick', hashes.toReversed());
+      return;
+    case 'revertAll':
+      if (await confirm(vscode.l10n.t('Revert {0} commits on {1}?', hashes.length, currentBranch(refs)), vscode.l10n.t('Revert'), vscode.l10n.t('For each of them, this adds a commit that undoes its changes. The newest comes first.'))) await bringInAll(place, 'revert', hashes);
+      return;
 
     case 'deleteBranch': {
       const { name } = target();
@@ -103,6 +110,10 @@ export async function runMenuAction(action: MenuAction, { hash, ref: id }: MenuC
       return copy(hash);
     case 'copyMessage':
       return copy(await actions.commitMessage(git, hash));
+    case 'copyHashes':
+      return copy(hashes.join('\n'));
+    case 'copyMessages':
+      return copy((await actions.commitMessages(git, hashes)).join('\n\n'));
   }
 }
 
@@ -139,6 +150,39 @@ export async function bringIn(place: Place, operation: actions.Operation, revisi
   if (outcome.result === 'unchanged') void vscode.window.showInformationMessage(vscode.l10n.t('Nothing to do: the current branch already has this state.'));
   // Not awaited, because the message may stay open for long.
   if (outcome.result === 'conflict') void offerAbort(place, outcome.stopped).catch((error: Error) => vscode.window.showErrorMessage(error.message));
+}
+
+async function bringInAll(place: Place, operation: actions.SequenceOperation, hashes: string[]): Promise<void> {
+  const { git } = place;
+  const waiting = await actions.waitingSequence(git);
+  // Whoever closed the message of a stopped sequence gets it back here.
+  if (waiting) return offerContinue(place, waiting);
+  if (await actions.stoppedOperation(git)) throw new Error(vscode.l10n.t('A merge, cherry-pick or revert is still in progress. Finish or abort it first.'));
+  report(place, operation, await change(place, () => actions.bringInAll(git, operation, hashes)));
+}
+
+function report(place: Place, operation: actions.SequenceOperation, { result }: actions.Outcome): void {
+  if (result === 'unchanged') void vscode.window.showInformationMessage(vscode.l10n.t('Nothing to do: the current branch already has this state.'));
+  // Not awaited, because the message may stay open for long.
+  if (result === 'conflict') void offerContinue(place, operation).catch((error: Error) => vscode.window.showErrorMessage(error.message));
+}
+
+/** Several commits wait for one of them. Git only goes on with the rest when it is told to. */
+async function offerContinue(place: Place, operation: actions.SequenceOperation): Promise<void> {
+  const { git } = place;
+  const goOn = vscode.l10n.t('Continue');
+  const open = vscode.l10n.t('Open Source Control');
+  const undo = vscode.l10n.t('Abort');
+  const ask = () => vscode.window.showWarningMessage(vscode.l10n.t('Not all of the selected commits are done, because one of them has conflicts. Resolve and stage them in the Source Control view, then continue with the rest. Aborting goes back to the state before the first one.'), goOn, open, undo);
+  let choice = await ask();
+  while (choice === open) {
+    await openSourceControl();
+    choice = await ask();
+  }
+  if (!choice) return;
+  if ((await actions.waitingSequence(git)) !== operation) throw new Error(vscode.l10n.t(choice === goOn ? 'There is nothing to continue any more.' : 'There is nothing to abort any more.'));
+  if (choice === goOn) report(place, operation, await change(place, () => actions.continueSequence(git, operation)));
+  else if (!(await change(place, () => actions.abortSequence(git, operation)))) void vscode.window.showWarningMessage(vscode.l10n.t('Stopped, but the commits made so far are still there, because the branch has changed in the meantime.'));
 }
 
 async function offerAbort(place: Place, stopped: actions.Stopped): Promise<void> {

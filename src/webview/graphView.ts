@@ -38,14 +38,29 @@ export class GraphView {
   private lanes = 1;
   private hits: Map<string, Hit> | undefined;
   private pattern: RegExp | undefined;
+  /** The commit the keyboard is on, and all selected ones from top to bottom. */
   private selected: string | undefined;
-  private onBranch = false;
+  private chosen = new Set<string>();
+  private mergeChosen = false;
+  /** Whether a branch is checked out, not only a commit. */
+  onBranch = false;
 
-  constructor(onSelect: (commit: Commit, clicked: boolean) => void) {
-    this.list = new VirtualList(S.graph, ROW_HEIGHT, (row: Row) => this.renderRow(row), ({ commit }, clicked) => {
-      this.setSelected(commit.hash);
-      onSelect(commit, clicked);
-    });
+  /** Several commits are given from top to bottom, so none stands before its descendants. */
+  constructor(onSelect: (commit: Commit, clicked: boolean) => void, onSelectMany: (commits: Commit[]) => void) {
+    this.list = new VirtualList(
+      S.graph,
+      ROW_HEIGHT,
+      (row: Row) => this.renderRow(row),
+      ({ commit }, clicked) => {
+        this.setSelected([commit.hash], commit.hash);
+        onSelect(commit, clicked);
+      },
+      (rows, active) => {
+        const commits = rows.map(({ commit }) => commit);
+        this.setSelected(commits.map(({ hash }) => hash), active.commit.hash);
+        onSelectMany(commits);
+      },
+    );
     this.element = h('div', { className: 'view graph-view' }, this.empty, this.head, this.list.element);
     this.setMessage(S.loading);
   }
@@ -74,7 +89,7 @@ export class GraphView {
     }
     if (this.rows.length) this.setMessage('');
     this.element.style.setProperty('--graph-width', `${Math.max(MIN_WIDTH, Math.min(this.lanes, MAX_LANES) * LANE_WIDTH + 8)}px`);
-    this.select(this.selected, false);
+    this.showSelection(false);
   }
 
   done(): void {
@@ -110,18 +125,29 @@ export class GraphView {
   }
 
   select(hash: string | undefined, reveal: boolean): void {
-    this.setSelected(hash);
-    this.list.select(this.index.get(hash ?? '') ?? -1, reveal);
+    this.setSelected(hash === undefined ? [] : [hash], hash);
+    this.showSelection(reveal);
+  }
+
+  /** Shows the selection in the list, as far as the graph contains it. */
+  showSelection(reveal: boolean): void {
+    this.setSelected([...this.chosen], this.selected);
+    const rows = [...this.chosen].flatMap((hash) => this.index.get(hash) ?? []);
+    this.list.selectMany(rows, this.index.get(this.selected ?? '') ?? -1, reveal);
   }
 
   /** The keyboard opens the context menu on the list, so the list stands for the selected commit. */
-  private setSelected(hash: string | undefined): void {
-    this.selected = hash;
-    const commit = this.commit(hash ?? '');
-    setContext(this.list.element, { preventDefaultContextMenuItems: true, ...(commit && this.commitContext(commit)) });
+  private setSelected(hashes: string[], active: string | undefined): void {
+    this.chosen = new Set(hashes);
+    this.selected = active;
+    this.mergeChosen = hashes.some((hash) => (this.commit(hash)?.parents.length ?? 0) > 1);
+    const commit = this.commit(active ?? '');
+    setContext(this.list.element, { preventDefaultContextMenuItems: true, ...(hashes.length > 1 && { hashes }), ...(commit && this.commitContext(commit)) });
   }
 
+  /** A right-click on one of several selected commits is about all of them. Their ids come from the list. */
   private commitContext({ hash, parents }: Commit): MenuContext {
+    if (this.chosen.size > 1 && this.chosen.has(hash)) return { noosphereTarget: 'commits', hash, merge: this.mergeChosen, onBranch: this.onBranch };
     return { noosphereTarget: 'commit', hash, merge: parents.length > 1, onBranch: this.onBranch };
   }
 

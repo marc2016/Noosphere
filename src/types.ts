@@ -25,9 +25,12 @@ export interface Ref {
 
 /** What a right-click in the graph was made on. The "when" clauses in package.json read it. */
 export interface MenuContext {
-  noosphereTarget: 'commit' | 'branch' | 'remote' | 'tag';
+  noosphereTarget: 'commit' | 'commits' | 'branch' | 'remote' | 'tag';
   /** The commit of the row. */
   hash: string;
+  /** All selected commits, newest first, if there are several. */
+  hashes?: string[];
+  /** Whether a merge is among the commits. */
   merge: boolean;
   /** Whether a branch is checked out, not only a commit. */
   onBranch: boolean;
@@ -36,6 +39,9 @@ export interface MenuContext {
   /** True for the checked-out branch. */
   current?: boolean;
 }
+
+/** What can be done with several commits at once. */
+export type CommitsAction = 'cherryPickAll' | 'revertAll' | 'copyHashes' | 'copyMessages';
 
 /** The buttons of the bar at the top. */
 export type ToolbarAction = 'fetch' | 'pull' | 'push' | 'branch' | 'stash' | 'popStash';
@@ -265,6 +271,8 @@ export type ToWebview =
   | { type: 'detail'; detail: CommitDetail }
   | { type: 'containing'; containing: Containing }
   | { type: 'tickets'; id: number; range?: TicketRange; error?: string }
+  /** Files that differ between two commits. */
+  | { type: 'difference'; id: number; files?: ChangedFile[]; error?: string }
   | { type: 'comparison'; id: number; comparison?: Comparison; error?: string }
   | { type: 'conflicts'; id: number; check?: ConflictCheck; error?: string }
   | { type: 'sides'; id: number; result?: SidesResult; error?: string }
@@ -289,6 +297,10 @@ export type FromWebview =
   | { type: 'containing'; hash: string }
   /** Asks for the tickets between two commits. */
   | { type: 'tickets'; id: number; a: string; b: string }
+  /** Asks which files differ between two commits. */
+  | { type: 'difference'; id: number; from: string; to: string }
+  /** The commits are given newest first. */
+  | { type: 'commitsAction'; action: CommitsAction; hashes: string[] }
   /** Asks for the names of tickets. */
   | { type: 'names'; keys: string[] }
   | { type: 'connectJira' }
