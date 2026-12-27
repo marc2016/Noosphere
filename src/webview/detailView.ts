@@ -1,6 +1,7 @@
 import type { ChangedFile, Commit, CommitDetail, Containing, FromWebview, Hit, HitFile } from '../types.ts';
 import { ContainingView } from './containingView.ts';
 import { S, dayAndTime, format, h, highlight, icon, minute } from './dom.ts';
+import { fileIcon } from './fileIcon.ts';
 import { compactFileList } from './files.ts';
 import { initials, timeAgo, totals } from './summary.ts';
 import { hasJira, linked, nameOf, requestNames, ticketLink, ticketsIn } from './tickets.ts';
@@ -265,7 +266,7 @@ export class DetailView {
         h(
           'div',
           { className: 'match-file' },
-          h('button', { type: 'button', className: 'link path', title: file.path, onclick: () => open(file) }, file.path),
+          h('button', { type: 'button', className: 'link path', title: file.path, onclick: () => open(file) }, fileIcon(file.path), file.path),
           file.binary && h('p', { className: 'meta' }, S.binary),
           ...file.lines.map((line) =>
             h(

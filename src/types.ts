@@ -162,6 +162,21 @@ export interface ChangedFile {
   removed: number | null;
 }
 
+/** A picture, or a character of a font. */
+export type FileIcon = { url: string } | { character: string; font?: string; color?: string; size?: string };
+
+/** The file icons chosen in VS Code. Names and extensions are in lower case and lead to the id of an icon. */
+export interface FileIcons {
+  icons: Record<string, FileIcon>;
+  /** Id of the icon for files that nothing else fits. */
+  file?: string;
+  /** Tables of the theme itself, then of the languages. */
+  names: Record<string, string>[];
+  extensions: Record<string, string>[];
+  /** The source is written as in CSS. */
+  fonts: { id: string; src: string; weight?: string; style?: string }[];
+}
+
 export interface DiffRequest {
   from: string;
   to: string;
@@ -251,6 +266,8 @@ export type ToWebview =
   | { type: 'state'; state: RepoState }
   /** Where tickets are linked to, or null for no links. */
   | { type: 'jira'; site: JiraSite | null; connected: boolean }
+  /** The file icons, or null for none. */
+  | { type: 'fileIcons'; icons: FileIcons | null }
   /** Names of tickets in the Jira with that address. */
   | { type: 'names'; url: string; names: Record<string, string>; error?: string }
   /** Whether a button of the bar at the top is running. */

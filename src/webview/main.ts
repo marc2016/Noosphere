@@ -5,6 +5,7 @@ import { CompareView } from './compareView.ts';
 import { DetailView } from './detailView.ts';
 import { S, day, format, h } from './dom.ts';
 import { BranchFilter } from './branchFilter.ts';
+import { setFileIcons } from './fileIcon.ts';
 import { GraphView } from './graphView.ts';
 import { HitsView } from './hitsView.ts';
 import { hasJira, setJira, setNames } from './tickets.ts';
@@ -392,6 +393,9 @@ function receive(message: ToWebview): void {
       if (!hasJira()) rangeStart = range = undefined;
       if (range) showRange(range.a, range.b);
       renderDetail();
+      return;
+    case 'fileIcons':
+      setFileIcons(message.icons);
       return;
     case 'busy':
       toolbar.setBusy(message.action);

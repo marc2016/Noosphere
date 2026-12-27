@@ -3,6 +3,7 @@ import { searchSides } from './compareSearch.ts';
 import { openDiff } from './content.ts';
 import { checkConflicts } from './conflicts.ts';
 import { loadContaining } from './contains.ts';
+import { iconRoots, loadFileIcons, onDidChangeFileIcons } from './fileIcons.ts';
 import type { Git } from './git.ts';
 import { findEqual } from './equal.ts';
 import { ALL_REFS, compare, isShallow, loadCommits, loadDetail, loadRefs } from './history.ts';
@@ -53,6 +54,7 @@ export class Panel implements vscode.Disposable {
   /** State that the bar at the top shows, and the number of the last time it was read. */
   private shownState = '';
   private stateRun = 0;
+  private iconRun = 0;
   private busy = false;
 
   constructor(extensionUri: vscode.Uri, repositories: Repositories, account: JiraAccount, storage: vscode.Memento, onDispose: () => void) {
@@ -63,7 +65,7 @@ export class Panel implements vscode.Disposable {
       retainContextWhenHidden: true,
     });
     this.panel.iconPath = vscode.Uri.joinPath(extensionUri, 'media', 'icon.svg');
-    loadPage(this.panel.webview, extensionUri, 'webview');
+    loadPage(this.panel.webview, extensionUri, 'webview', iconRoots());
     this.subscriptions.push(
       this.panel.webview.onDidReceiveMessage((message: FromWebview) => {
         this.handle(message).catch((error) => this.reportError(error));
@@ -74,6 +76,7 @@ export class Panel implements vscode.Disposable {
       }),
       repositories.onDidChange(() => this.sendRepos()),
       account.onDidChange(() => void this.sendJira()),
+      onDidChangeFileIcons(() => void this.sendFileIcons()),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration('noosphere.jira')) void this.sendJira();
       }),
@@ -151,6 +154,7 @@ export class Panel implements vscode.Disposable {
         const request = this.pendingShow;
         this.pendingShow = undefined;
         this.root = request?.root;
+        void this.sendFileIcons();
         this.sendRepos(true);
         this.post({ type: 'recent', searches: this.recent });
         if (request) this.show(request);
@@ -272,6 +276,21 @@ export class Panel implements vscode.Disposable {
     const { root, jira: site } = this;
     const connected = !!site && (await this.account.isConnected(site));
     if (root === this.root) this.post({ type: 'jira', site, connected });
+  }
+
+  private async sendFileIcons(): Promise<void> {
+    if (!this.ready) return;
+    const { webview } = this.panel;
+    const allowed = webview.options.localResourceRoots ?? [];
+    const missing = iconRoots().filter((root) => !allowed.some((other) => String(other) === String(root)));
+    if (missing.length) {
+      // Icons installed since the tab was opened. New options load the page again, which then asks for everything.
+      webview.options = { ...webview.options, localResourceRoots: [...allowed, ...missing] };
+      return;
+    }
+    const run = ++this.iconRun;
+    const icons = await loadFileIcons(webview);
+    if (run === this.iconRun) this.post({ type: 'fileIcons', icons });
   }
 
   private async sendState(): Promise<void> {

@@ -1,5 +1,6 @@
 import type { Hit, HitKind, Presence } from '../types.ts';
 import { S, day, dayAndTime, format, h, highlight } from './dom.ts';
+import { fileIcon } from './fileIcon.ts';
 import { hitBadge } from './graphView.ts';
 import { VirtualList } from './list.ts';
 import { linked } from './tickets.ts';
@@ -157,6 +158,7 @@ export class HitsView {
       h(
         'div',
         { className: 'hit-preview' },
+        file && fileIcon(file.path),
         file && h('span', { className: 'path', title: file.path }, file.path),
         line ? h('code', { className: line.sign === '+' ? 'plus' : 'minus' }, ...highlight(line.text.trim(), this.pattern)) : file?.binary && S.binary,
         hit.files.length > 1 && h('span', { className: 'more' }, format(S.moreFiles, hit.files.length - 1)),
