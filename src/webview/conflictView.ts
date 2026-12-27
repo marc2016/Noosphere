@@ -1,5 +1,6 @@
 import type { Conflict, ConflictCheck } from '../types.ts';
 import { S, format, h, icon } from './dom.ts';
+import { fileIcon } from './fileIcon.ts';
 
 const CHECK = 'M3 8.5l3.2 3.2L13 5';
 const WARNING = 'M8 2.2L14.4 13.5H1.6zM8 6.5v3.2M8 11.6v.2';
@@ -43,6 +44,7 @@ export class ConflictView {
                 h(
                   'button',
                   { type: 'button', className: 'file', title: conflict.path, onclick: () => onOpen(conflict) },
+                  fileIcon(conflict.path),
                   h('span', { className: 'path' }, conflict.path),
                   h('span', { className: 'reason' }, reason(conflict, a, b)),
                 ),

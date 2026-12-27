@@ -349,6 +349,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .line-number { flex: none; min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
 
 .file { display: flex; align-items: center; gap: 8px; width: 100%; padding: 2px 4px; border: 0; background: none; text-align: left; }
+.file-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; line-height: 16px; user-select: none; -webkit-font-smoothing: antialiased; }
+.file-icon img { width: 16px; height: 16px; object-fit: contain; }
+.file .file-icon { margin-right: -2px; }
+.hit-preview .file-icon { margin-right: -4px; }
+.match-file .file-icon { margin-right: 6px; vertical-align: text-bottom; }
 .file .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file :is(.plus, .minus) { flex: none; font-variant-numeric: tabular-nums; }
 .status { flex: none; width: 14px; font-weight: 600; color: var(--vscode-gitDecoration-modifiedResourceForeground); }
@@ -375,8 +380,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .conflicts.found .conflicts-head { font-weight: 600; }
 .conflicts.found svg { stroke: var(--vscode-editorWarning-foreground); }
 .conflicts .files { margin-top: 4px; }
-.conflicts .file { flex-wrap: wrap; gap: 0 12px; padding: 3px 4px 3px 23px; }
-.conflicts .file .path { flex: 0 1 auto; max-width: 100%; }
+.conflicts .file { flex-wrap: wrap; gap: 0 8px; padding: 3px 4px 3px 23px; }
 .conflicts .reason { flex: 1 0 100%; color: var(--muted); }
 .compare-result { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .compare-commits { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; border-block: 1px solid var(--border); }

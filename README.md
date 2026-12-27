@@ -12,6 +12,8 @@ A VS Code extension for exploring the history of a Git repository.
 
 Clicking a commit opens a panel on the right with its message, author, date, tickets and changed files, grouped by folder. *More details* adds the committer, the full commit ID and the parents. The panel also names the branches that contain the commit and the first tag it was in. Clicking a file or a matching line opens VS Code's diff editor.
 
+Files carry the same icons as in the Explorer: Noosphere uses the file icon theme that you chose in VS Code (`Preferences: File Icon Theme`).
+
 To select several commits, click them with Ctrl (Cmd on a Mac), or with Shift for everything in between. For two commits, the panel shows the files that differ between them. All selected commits can be cherry-picked, reverted or copied at once.
 
 ## Installation

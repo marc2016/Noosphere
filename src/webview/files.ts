@@ -1,5 +1,6 @@
 import type { ChangedFile } from '../types.ts';
 import { S, format, h, icon } from './dom.ts';
+import { fileIcon } from './fileIcon.ts';
 import { byFolder, splitPath } from './summary.ts';
 
 const MAX_FILES = 1000;
@@ -47,6 +48,7 @@ function fileRow(file: ChangedFile, label: (Node | string)[], onOpen: (file: Cha
     'button',
     { type: 'button', className: 'file', title: file.oldPath ? `${file.oldPath} → ${file.path}` : file.path, onclick: () => onOpen(file) },
     h('span', { className: `status status-${file.status}` }, file.status),
+    fileIcon(file.path),
     h('span', { className: 'path' }, ...label),
     shows(file.added) && h('span', { className: 'plus' }, `+${file.added}`),
     shows(file.removed) && h('span', { className: 'minus' }, `−${file.removed}`),
