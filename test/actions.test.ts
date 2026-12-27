@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
-import { abort, bringIn, checkoutCommit, createBranch, createTag, deleteBranch, deleteTag, isValidName, renameBranch, stoppedOperation, switchBranch, upstreamRemote } from '../src/actions.ts';
+import { abort, abortSequence, bringIn, bringInAll, checkoutCommit, commitMessages, continueSequence, createBranch, createTag, deleteBranch, deleteTag, isValidName, renameBranch, stoppedOperation, switchBranch, upstreamRemote, waitingSequence } from '../src/actions.ts';
 import { loadRefs } from '../src/history.ts';
 import { TestRepo } from './helpers.ts';
 
@@ -172,4 +172,85 @@ test('explains why a merge was refused', async (t) => {
   await assert.rejects(bringIn(repo.git, 'merge', 'refs/heads/feature'), /would be overwritten/);
   await assert.rejects(bringIn(repo.git, 'cherry-pick', 'feature'), /would be overwritten/);
   assert.equal(readFileSync(join(repo.root, 'a.txt'), 'utf8'), 'unsaved\n');
+});
+
+/** Three commits on "feature" that main does not have. The second conflicts with main if asked for. */
+function several(t: TestContext, conflict: boolean) {
+  const repo = newRepo(t);
+  repo.commit('base', { 'a.txt': 'base\n' });
+  repo.run('switch', '-q', '-c', 'feature');
+  const hashes = [repo.commit('one', { 'b.txt': 'one\n' }), repo.commit('two\n\nbody', { 'a.txt': 'two\n' }), repo.commit('three', { 'c.txt': 'three\n' })];
+  repo.run('switch', '-q', 'main');
+  const main = repo.commit('main', conflict ? { 'a.txt': 'main\n' } : { 'd.txt': 'main\n' });
+  const subjects = () => repo.run('log', '--reverse', '--format=%s', `${main}..HEAD`).split('\n').filter(Boolean);
+  return { repo, hashes, main, subjects };
+}
+
+test('applies and reverts several commits in the given order', async (t) => {
+  const { repo, hashes, main, subjects } = several(t, false);
+  assert.deepEqual(await bringInAll(repo.git, 'cherry-pick', hashes), { result: 'done' });
+  assert.deepEqual(subjects(), ['one', 'two', 'three']);
+  assert.deepEqual(await bringInAll(repo.git, 'cherry-pick', hashes), { result: 'unchanged' });
+  const applied = repo.run('log', '--format=%H', `${main}..HEAD`).split('\n');
+  assert.deepEqual(await bringInAll(repo.git, 'revert', applied), { result: 'done' });
+  assert.equal(repo.run('diff', main, 'HEAD'), '');
+  assert.deepEqual(await bringInAll(repo.git, 'revert', applied), { result: 'unchanged' });
+  assert.equal(await waitingSequence(repo.git), undefined);
+});
+
+for (const operation of ['cherry-pick', 'revert'] as const) {
+  test(`skips a commit whose ${operation} changes nothing`, async (t) => {
+    const { repo, hashes, subjects } = several(t, false);
+    await bringInAll(repo.git, 'cherry-pick', operation === 'revert' ? hashes : [hashes[1]!]);
+    if (operation === 'revert') await bringInAll(repo.git, 'revert', [hashes[1]!]);
+    const before = subjects().length;
+    assert.deepEqual(await bringInAll(repo.git, operation, operation === 'revert' ? hashes.toReversed() : hashes), { result: 'done' });
+    assert.equal(subjects().length, before + 2);
+    assert.equal(await waitingSequence(repo.git), undefined);
+  });
+}
+
+for (const committed of [false, true]) {
+  test(`goes on after a conflict that was ${committed ? 'committed' : 'staged'}`, async (t) => {
+    const { repo, hashes, subjects } = several(t, true);
+    assert.deepEqual(await bringInAll(repo.git, 'cherry-pick', hashes), { result: 'conflict', stopped: { operation: 'cherry-pick', hash: hashes[1] } });
+    assert.equal((await continueSequence(repo.git, 'cherry-pick')).result, 'conflict');
+    repo.write({ 'a.txt': 'both\n' });
+    repo.run('add', 'a.txt');
+    if (committed) repo.run('commit', '-q', '--no-edit');
+    assert.equal(await waitingSequence(repo.git), 'cherry-pick');
+    assert.deepEqual(await continueSequence(repo.git, 'cherry-pick'), { result: 'done' });
+    assert.deepEqual(subjects(), ['one', 'two', 'three']);
+    assert.equal(await waitingSequence(repo.git), undefined);
+  });
+}
+
+test('aborts several commits at a conflict', async (t) => {
+  const { repo, hashes, main } = several(t, true);
+  repo.write({ 'other.txt': 'unsaved\n' });
+  await bringInAll(repo.git, 'cherry-pick', hashes);
+  assert.equal(await abortSequence(repo.git, 'cherry-pick'), true);
+  assert.equal(repo.run('rev-parse', 'HEAD'), main);
+  assert.equal(readFileSync(join(repo.root, 'other.txt'), 'utf8'), 'unsaved\n');
+
+  await bringInAll(repo.git, 'cherry-pick', hashes);
+  repo.write({ 'a.txt': 'both\n' });
+  repo.run('commit', '-qam', 'by hand');
+  assert.equal(await abortSequence(repo.git, 'cherry-pick'), false);
+  assert.equal(await waitingSequence(repo.git), undefined);
+});
+
+test('undoes all commits if Git refuses one', async (t) => {
+  const { repo, hashes, main } = several(t, false);
+  repo.write({ 'a.txt': 'unsaved\n' });
+  await assert.rejects(bringInAll(repo.git, 'cherry-pick', hashes), /would be overwritten/);
+  assert.equal(repo.run('rev-parse', 'HEAD'), main);
+  assert.equal(await waitingSequence(repo.git), undefined);
+  assert.equal(readFileSync(join(repo.root, 'a.txt'), 'utf8'), 'unsaved\n');
+});
+
+test('reads several messages in the given order', async (t) => {
+  const { repo, hashes } = several(t, false);
+  assert.deepEqual(await commitMessages(repo.git, hashes), ['one', 'two\n\nbody', 'three']);
+  assert.deepEqual(await commitMessages(repo.git, hashes.toReversed()), ['three', 'two\n\nbody', 'one']);
 });

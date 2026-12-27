@@ -168,6 +168,16 @@ export function webviewStrings() {
     fileCount: l10n.t('{0} files'),
     unchangedOnSides: l10n.t('No commit on either side changed how often this occurs.'),
     onlyInFound: l10n.t('Only in {0} ({1} of {2})'),
+    selectedCommits: l10n.t('{0} commits selected'),
+    difference: l10n.t('Difference'),
+    differenceHint: l10n.t('From {0} to {1}'),
+    compareTwo: l10n.t('Select exactly two commits to compare them.'),
+    ticketsBetween: l10n.t('Jira tickets between the two'),
+    cherryPick: l10n.t('Cherry-Pick'),
+    revert: l10n.t('Revert'),
+    copyHashes: l10n.t('Copy commit IDs'),
+    copyMessages: l10n.t('Copy commit messages'),
+    noMerges: l10n.t('Not possible because a merge is selected.'),
     resizeDetail: l10n.t('Resize details'),
   };
 }

@@ -2,7 +2,7 @@
   "name": "noosphere",
   "displayName": "Noosphere",
   "description": "%description%",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "publisher": "marc2016",
   "icon": "media/icon.png",
   "private": true,
@@ -183,6 +183,26 @@
         "command": "noosphere.graph.copyMessage",
         "category": "Noosphere",
         "title": "%menu.copyMessage%"
+      },
+      {
+        "command": "noosphere.graph.cherryPickAll",
+        "category": "Noosphere",
+        "title": "%menu.cherryPickAll%"
+      },
+      {
+        "command": "noosphere.graph.revertAll",
+        "category": "Noosphere",
+        "title": "%menu.revertAll%"
+      },
+      {
+        "command": "noosphere.graph.copyHashes",
+        "category": "Noosphere",
+        "title": "%menu.copyHashes%"
+      },
+      {
+        "command": "noosphere.graph.copyMessages",
+        "category": "Noosphere",
+        "title": "%menu.copyMessages%"
       }
     ],
     "menus": {
@@ -298,6 +318,22 @@
         {
           "command": "noosphere.graph.copyMessage",
           "when": "false"
+        },
+        {
+          "command": "noosphere.graph.cherryPickAll",
+          "when": "false"
+        },
+        {
+          "command": "noosphere.graph.revertAll",
+          "when": "false"
+        },
+        {
+          "command": "noosphere.graph.copyHashes",
+          "when": "false"
+        },
+        {
+          "command": "noosphere.graph.copyMessages",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -379,6 +415,26 @@
         {
           "command": "noosphere.graph.copyMessage",
           "when": "webviewId == 'noosphere' && noosphereTarget == 'commit'",
+          "group": "9_copy@2"
+        },
+        {
+          "command": "noosphere.graph.cherryPickAll",
+          "when": "webviewId == 'noosphere' && noosphereTarget == 'commits' && !merge && onBranch",
+          "group": "2_change@2"
+        },
+        {
+          "command": "noosphere.graph.revertAll",
+          "when": "webviewId == 'noosphere' && noosphereTarget == 'commits' && !merge && onBranch",
+          "group": "2_change@3"
+        },
+        {
+          "command": "noosphere.graph.copyHashes",
+          "when": "webviewId == 'noosphere' && noosphereTarget == 'commits'",
+          "group": "9_copy@1"
+        },
+        {
+          "command": "noosphere.graph.copyMessages",
+          "when": "webviewId == 'noosphere' && noosphereTarget == 'commits'",
           "group": "9_copy@2"
         }
       ]
